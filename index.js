@@ -1,4 +1,4 @@
-const HTML = `<!DOCTYPE html>
+const PAGE = `<!DOCTYPE html>
 <html lang="ps" dir="rtl">
 <head>
 <meta charset="UTF-8">
@@ -11,8 +11,12 @@ body{font-family:sans-serif;background:#f7f8fc;margin:0;color:#111827}
 header{background:#0f766e;color:#fff;padding:14px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
 header img{width:100%;max-width:360px;height:150px;object-fit:cover;border-radius:10px;box-shadow:0 2px 6px #0004}
 header span{font-size:20px;font-weight:bold}
+input,textarea{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:1px solid #d1d5db;border-radius:10px;font-size:16px}
 .card{background:#fff;margin:12px;padding:16px;border-radius:12px;box-shadow:0 1px 4px #0002}
 .card h3{margin:0 0 8px}
+.tag{display:inline-block;background:#ccfbf1;color:#0f766e;padding:2px 10px;border-radius:20px;font-size:13px;margin-bottom:8px}
+.date{color:#6b7280;font-size:12px}
+.wrap{padding:0 12px}
 </style>
 </head>
 <body>
@@ -20,14 +24,148 @@ header span{font-size:20px;font-weight:bold}
   <img src="/1796061114585.jpg" alt="د کابل شپنی منظره - د افغانستان لاسته راوړنې">
   <span>د افغانستان لاسته راوړنې</span>
 </header>
-<div class="card"><h3>لومړۍ پوسټ</h3><p>دا د ازموینې پوسټ دی. ډیر ژر ریښتینې پوسټونه راځي.</p></div>
+<div class="wrap"><input id="q" placeholder="لټون..."></div>
+<div id="list"></div>
+<script>
+var all=[];
+function show(items){
+  var list=document.getElementById('list');
+  list.innerHTML='';
+  if(!items.length){list.innerHTML='<div class="card">پوسټ نشته.</div>';return;}
+  items.forEach(function(p){
+    var d=document.createElement('div');d.className='card';
+    if(p.category){var s=document.createElement('span');s.className='tag';s.textContent=p.category;d.appendChild(s);}
+    var h=document.createElement('h3');h.textContent=p.title;
+    var t=document.createElement('p');t.textContent=p.body;
+    var m=document.createElement('div');m.className='date';m.textContent=(p.created_at||'').slice(0,10);
+    d.appendChild(h);d.appendChild(t);d.appendChild(m);
+    list.appendChild(d);
+  });
+}
+fetch('/api/posts').then(function(r){return r.json()}).then(function(x){all=x;show(all);});
+document.getElementById('q').addEventListener('input',function(e){
+  var v=e.target.value.toLowerCase();
+  show(all.filter(function(p){return (p.title+' '+p.body).toLowerCase().indexOf(v)>-1;}));
+});
+</script>
 </body>
 </html>`;
 
-export default {
-  async fetch() {
-    return new Response(HTML, {
-      headers: { "content-type": "text/html;charset=UTF-8" },
+const ADMIN = `<!DOCTYPE html>
+<html lang="ps" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ادمین</title>
+<style>
+body{font-family:sans-serif;background:#f7f8fc;margin:0;color:#111827}
+header{background:#0f766e;color:#fff;padding:20px;text-align:center;font-size:20px}
+input,textarea{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:1px solid #d1d5db;border-radius:10px;font-size:16px}
+textarea{height:140px}
+button{background:#0f766e;color:#fff;border:0;padding:12px 18px;border-radius:10px;font-size:16px}
+button.del{background:#b91c1c;padding:6px 12px;font-size:14px}
+.card{background:#fff;margin:12px;padding:16px;border-radius:12px;box-shadow:0 1px 4px #0002}
+</style>
+</head>
+<body>
+<header>د ادمین پاڼه</header>
+<div class="card">
+<input id="key" type="password" placeholder="پټنوم">
+<input id="title" placeholder="سرلیک">
+<input id="cat" placeholder="کټګوري (ساینس، سپورټ، هنر...)">
+<textarea id="body" placeholder="متن"></textarea>
+<button id="pub">خپرول</button>
+<p id="msg"></p>
+</div>
+<div id="list"></div>
+<script>
+function load(){
+  fetch('/api/posts').then(function(r){return r.json()}).then(function(items){
+    var list=document.getElementById('list');
+    list.innerHTML='';
+    items.forEach(function(p){
+      var d=document.createElement('div');d.className='card';
+      var h=document.createElement('b');h.textContent=p.title;
+      var b=document.createElement('button');b.className='del';b.textContent='ړنګول';
+      b.onclick=function(){
+        if(!confirm('ړنګ شي؟'))return;
+        fetch('/api/delete',{method:'POST',headers:{'content-type':'application/json'},
+          body:JSON.stringify({key:document.getElementById('key').value,id:p.id})})
+        .then(function(r){return r.json()}).then(function(j){
+          document.getElementById('msg').textContent=j.ok?'ړنګ شو':('تېروتنه: '+(j.error||''));
+          load();
+        });
+      };
+      d.appendChild(h);d.appendChild(document.createElement('br'));d.appendChild(b);
+      list.appendChild(d);
     });
+  });
+}
+document.getElementById('pub').onclick=function(){
+  fetch('/api/add',{method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({
+      key:document.getElementById('key').value,
+      title:document.getElementById('title').value,
+      category:document.getElementById('cat').value,
+      body:document.getElementById('body').value
+    })})
+  .then(function(r){return r.json()}).then(function(j){
+    document.getElementById('msg').textContent=j.ok?'خپور شو ✅':('تېروتنه: '+(j.error||''));
+    if(j.ok){
+      document.getElementById('title').value='';
+      document.getElementById('cat').value='';
+      document.getElementById('body').value='';
+      load();
+    }
+  });
+};
+load();
+</script>
+</body>
+</html>`;
+
+function html(s) {
+  return new Response(s, { headers: { "content-type": "text/html;charset=UTF-8" } });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+
+    if (path === "/api/posts") {
+      const { results } = await env.DB.prepare(
+        "SELECT id, title, body, category, created_at FROM posts ORDER BY id DESC LIMIT 100"
+      ).all();
+      return Response.json(results);
+    }
+
+    if (path === "/api/add" && request.method === "POST") {
+      const b = await request.json();
+      if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) {
+        return Response.json({ ok: false, error: "پټنوم غلط دی" }, { status: 401 });
+      }
+      const title = (b.title || "").trim();
+      const body = (b.body || "").trim();
+      if (!title || !body) {
+        return Response.json({ ok: false, error: "سرلیک او متن ولیکئ" }, { status: 400 });
+      }
+      await env.DB.prepare("INSERT INTO posts (title, body, category) VALUES (?, ?, ?)")
+        .bind(title, body, (b.category || "").trim())
+        .run();
+      return Response.json({ ok: true });
+    }
+
+    if (path === "/api/delete" && request.method === "POST") {
+      const b = await request.json();
+      if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) {
+        return Response.json({ ok: false, error: "پټنوم غلط دی" }, { status: 401 });
+      }
+      await env.DB.prepare("DELETE FROM posts WHERE id = ?").bind(b.id).run();
+      return Response.json({ ok: true });
+    }
+
+    if (path === "/admin") return html(ADMIN);
+    return html(PAGE);
   },
 }; 
