@@ -4,7 +4,7 @@
   "compatibility_date": "2025-01-01",
   "assets": {
     "directory": "./public",
-    "not_found_handling": "none"
+    "run_worker_first": true
   },
   "d1_databases": [
     {
@@ -13,4 +13,4 @@
       "database_id": "0568908f-7753-4ba2-b12d-72e27b13d55a"
     }
   ]
-}
+} 
