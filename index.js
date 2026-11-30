@@ -133,6 +133,11 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
+    if (env.ASSETS && path !== "/" && path !== "/admin" && !path.startsWith("/api/")) {
+      const assetRes = await env.ASSETS.fetch(request);
+      if (assetRes.status !== 404) return assetRes;
+    }
+
     if (path === "/api/posts") {
       const { results } = await env.DB.prepare(
         "SELECT id, title, body, category, created_at FROM posts ORDER BY id DESC LIMIT 100"
@@ -168,4 +173,4 @@ export default {
     if (path === "/admin") return html(ADMIN);
     return html(PAGE);
   },
-};
+}; 
