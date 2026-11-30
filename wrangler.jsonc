@@ -1,5 +1,12 @@
 {
   "name": "afghan-achievements",
   "main": "index.js",
-  "compatibility_date": "2025-01-01"
-}
+  "compatibility_date": "2025-01-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "achievements-db",
+      "database_id": "0568908f-7753-4ba2-b12d-72e27b13d55a"
+    }
+  ]
+} 
