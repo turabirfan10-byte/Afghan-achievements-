@@ -168,4 +168,4 @@ export default {
     if (path === "/admin") return html(ADMIN);
     return html(PAGE);
   },
-}; 
+};
