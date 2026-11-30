@@ -1,3 +1,4 @@
+
 const PAGE = `<!DOCTYPE html>
 <html lang="ps" dir="rtl">
 <head>
