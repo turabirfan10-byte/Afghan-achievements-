@@ -145,9 +145,7 @@ function isAdminUser(u) {
   const em = normalizeEmail(u.email || "");
   const adminPhonesNorm = ADMIN_PHONES.map(p => normalizePhone(p));
   const adminEmailsNorm = ADMIN_EMAILS.map(e => normalizeEmail(e));
-  const hasAllowedPhone = Boolean(ph && adminPhonesNorm.includes(ph));
-  const hasAllowedEmail = Boolean(em && adminEmailsNorm.includes(em));
-  return hasAllowedPhone && hasAllowedEmail;
+  return Boolean(ph && adminPhonesNorm.includes(ph) && em && adminEmailsNorm.includes(em));
 }
 
 async function ensureTables(db) {
@@ -169,6 +167,33 @@ async function ensureTables(db) {
       receiver_id INTEGER NOT NULL,
       content TEXT NOT NULL,
       image_data TEXT,
+      created_at TEXT NOT NULL
+    )
+  `).run();
+
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS post_views (
+      post_id INTEGER PRIMARY KEY,
+      views_count INTEGER NOT NULL DEFAULT 0
+    )
+  `).run();
+
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS post_likes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      post_id INTEGER NOT NULL,
+      viewer_key TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE(post_id, viewer_key)
+    )
+  `).run();
+
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS post_comments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      post_id INTEGER NOT NULL,
+      author_name TEXT NOT NULL,
+      comment_text TEXT NOT NULL,
       created_at TEXT NOT NULL
     )
   `).run();
@@ -265,6 +290,18 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 #inp input{margin:0;background:#1e293b;color:#fff;border:1px solid #334155;border-radius:24px}
 #send{background:var(--a);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:20px;flex-shrink:0}
 
+/* Engagement: Views, Likes & Comments */
+.eng-stats{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;margin-top:8px;border-top:1px solid #f1f5f9;font-size:13px;color:#4b5563;flex-wrap:wrap}
+.eng-actions{display:flex;gap:8px;padding-bottom:8px;border-bottom:1px solid #f1f5f9}
+.eng-btn{flex:1;background:#f3f4f6;color:#111827;border:1px solid #e5e7eb;border-radius:8px;padding:8px 10px;font-size:14px;font-weight:bold;cursor:pointer}
+.eng-btn.liked{background:var(--al);color:var(--a);border-color:var(--a)}
+.cmt-box{margin-top:8px;background:#f9fafb;border-radius:10px;padding:10px}
+.cmt-item{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:13px}
+.cmt-author{font-weight:bold;color:var(--a);margin-bottom:2px}
+.cmt-form{display:flex;gap:6px;margin-top:6px}
+.cmt-form input{margin:0;padding:8px 10px;font-size:14px;flex:1}
+.cmt-form button{width:auto;padding:8px 14px;font-size:13px;border-radius:8px}
+
 /* Auth Gate & DM Styles */
 #authGate{position:fixed;inset:0;background:#0f172a;color:#f8fafc;z-index:90;display:flex;align-items:center;justify-content:center;padding:16px}
 .gate-box{width:100%;max-width:420px;background:#1e293b;border:1px solid #334155;border-radius:16px;padding:24px 18px;text-align:center}
@@ -288,6 +325,10 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 .dm-send-bar{display:flex;gap:8px;padding:10px 12px;background:#fff;border-top:1px solid #e5e7eb;align-items:center}
 .dm-send-bar input{margin:0;flex:1}
 .adm-row{background:#fff;border-radius:12px;padding:12px;margin-bottom:8px;box-shadow:0 1px 3px #0001;font-size:13px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.stat-box{background:#fff;border-radius:12px;padding:12px;text-align:center;box-shadow:0 1px 3px #0001}
+.stat-num{font-size:22px;font-weight:bold;color:var(--a)}
+.stat-lbl{font-size:12px;color:#6b7280;margin-top:4px}
 </style>
 </head>
 <body>
@@ -355,7 +396,7 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
   <div class="dm-tabs">
     <div class="dm-tab active" id="dtabChats" onclick="switchDmTab('chats')">خبرې</div>
     <div class="dm-tab" id="dtabFind" onclick="switchDmTab('find')">د نوم او نمبر لټون</div>
-    <div class="dm-tab" id="dtabAdmin" style="display:none;color:#b45309;" onclick="switchDmTab('admin')">ادمین (ټول پیغامونه)</div>
+    <div class="dm-tab" id="dtabAdmin" style="display:none;color:#b45309;" onclick="switchDmTab('admin')">ادمین (احصایه او پیغامونه)</div>
   </div>
 
   <div id="dmChatsPanel" class="dm-panel">
@@ -390,9 +431,20 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 
   <div id="dmAdminPanel" class="dm-panel" style="display:none;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <strong style="color:#b45309;">د ټولو کاروونکو پیغامونه (ادمین)</strong>
+      <strong style="color:#b45309;">د کاروونکو احصایه او پیغامونه (یوازې ادمین)</strong>
       <button class="btn-w" onclick="loadAdminDms()">تازه کول</button>
     </div>
+    <div class="stat-grid">
+      <div class="stat-box">
+        <div class="stat-num" id="statTodayUsers">0</div>
+        <div class="stat-lbl">نن اضافه شوي کسان</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="statTotalUsers">0</div>
+        <div class="stat-lbl">ټول اضافه شوي کسان</div>
+      </div>
+    </div>
+    <div id="dmAdminUsersBox" style="margin-bottom:12px;"></div>
     <div id="dmAdminList"></div>
   </div>
 </section>
@@ -448,12 +500,20 @@ function nextCol(){ci=(ci+1)%7;try{localStorage.setItem('ci',ci);}catch(e){}appl
 $('col1').onclick=$('col2').onclick=nextCol;
 applyCol();
 
+/* Viewer Key for Likes */
+var viewerKey = localStorage.getItem('viewer_key') || '';
+if (!viewerKey) {
+  viewerKey = 'vk-' + Math.random().toString(36).slice(2) + '-' + Date.now().toString(36);
+  try { localStorage.setItem('viewer_key', viewerKey); } catch (e) {}
+}
+
 /* Mandatory Phone + Gmail Auth + Profile Gate (No OTP) */
 var authToken = localStorage.getItem('auth_token') || '';
 var me = null;
 var dmPeer = null;
 var dmTimer = null;
 var dmPendingImg = '';
+var viewedPosts = {};
 
 function authHeaders() {
   return { 'content-type': 'application/json', 'authorization': 'Bearer ' + authToken };
@@ -610,7 +670,7 @@ Array.prototype.forEach.call(document.querySelectorAll('button[data-s]'),functio
   b.onclick=function(){go(b.getAttribute('data-s'));};
 });
 
-/* Direct Messenger */
+/* Direct Messenger & Admin Stats */
 function switchDmTab(t) {
   if (dmTimer) { clearInterval(dmTimer); dmTimer = null; }
   dmPeer = null;
@@ -778,6 +838,22 @@ async function sendDm() {
 async function loadAdminDms() {
   var r = await fetch('/api/admin/dm-messages', { headers: { 'authorization': 'Bearer ' + authToken } });
   var j = await r.json();
+  if (!r.ok || !j.ok) {
+    $('dmAdminList').innerHTML = '<div class="card">' + escHtml(j.error || 'یوازې ادمین ته اجازه شته') + '</div>';
+    return;
+  }
+  $('statTodayUsers').textContent = String(j.today_users_count || 0);
+  $('statTotalUsers').textContent = String(j.total_users_count || 0);
+
+  var users = j.users || [];
+  $('dmAdminUsersBox').innerHTML = '<div class="adm-row"><b>ثبت شوي کاروونکي (' + users.length + '):</b><br>' +
+    users.map(function(u) {
+      return '<div style="padding:4px 0;border-bottom:1px solid #f1f5f9;">' +
+        '<b>' + escHtml(u.display_name) + '</b> — ' + escHtml(u.phone || '') + ' (' + escHtml(u.email || '') + ') ' +
+        '<span style="color:#6b7280;font-size:11px;">[' + (u.created_at || '').slice(0, 10) + ']</span>' +
+      '</div>';
+    }).join('') + '</div>';
+
   var box = $('dmAdminList');
   var rows = j.messages || [];
   if (!rows.length) {
@@ -879,11 +955,76 @@ $('send').onclick=send;
 $('txt').addEventListener('keydown',function(e){if(e.key==='Enter')send();});
 setMode('chat');
 
-/* posts */
+/* Posts, Views, Likes & Comments */
 function isPol(p){
   var c=(p.category||'').trim();
   return c.indexOf('سیاس')>-1 || c.indexOf('سياس')>-1 || c.toLowerCase().indexOf('pol')>-1;
 }
+
+function recordPostView(postId, viewEl){
+  if (viewedPosts[postId]) return;
+  viewedPosts[postId] = true;
+  fetch('/api/posts/view', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ post_id: postId })
+  }).then(function(r){ return r.json(); }).then(function(j){
+    if (j && j.ok && typeof j.views_count === 'number') {
+      var p = all.find(function(x){ return x.id === postId; });
+      if (p) p.views_count = j.views_count;
+      if (viewEl) viewEl.textContent = '👁️ ' + j.views_count + ' لیدونکي';
+    }
+  }).catch(function(){});
+}
+
+function togglePostLike(postId, btnEl, statEl){
+  fetch('/api/posts/like', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ post_id: postId, viewer_key: viewerKey })
+  }).then(function(r){ return r.json(); }).then(function(j){
+    if (j && j.ok) {
+      var p = all.find(function(x){ return x.id === postId; });
+      if (p) {
+        p.likes_count = j.likes_count;
+        p.liked_by_me = j.liked ? 1 : 0;
+      }
+      if (statEl) statEl.textContent = '👍 ' + j.likes_count + ' لایک';
+      if (btnEl) {
+        btnEl.className = 'eng-btn' + (j.liked ? ' liked' : '');
+        btnEl.textContent = (j.liked ? '👍 لایک شوی (' : '👍 لایک (') + j.likes_count + ')';
+      }
+    }
+  }).catch(function(){});
+}
+
+function renderCommentsList(container, comments){
+  if (!comments || !comments.length) {
+    container.innerHTML = '<div style="color:#6b7280;font-size:12px;padding:4px 0;">تر اوسه کمینټ نه دی لیکل شوی. لومړی کمینټ تاسو ولیکئ!</div>';
+    return;
+  }
+  container.innerHTML = comments.map(function(c){
+    return '<div class="cmt-item">' +
+      '<div class="cmt-author">' + escHtml(c.author_name || 'کاروونکی') + ' <span style="color:#9ca3af;font-weight:normal;font-size:11px;">' + escHtml((c.created_at || '').slice(0, 16).replace('T', ' ')) + '</span></div>' +
+      '<div>' + escHtml(c.comment_text) + '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function loadPostComments(postId, container, countEl){
+  fetch('/api/posts/comments?post_id=' + postId)
+  .then(function(r){ return r.json(); })
+  .then(function(j){
+    if (j && j.ok) {
+      var list = j.comments || [];
+      var p = all.find(function(x){ return x.id === postId; });
+      if (p) p.comments_count = list.length;
+      if (countEl) countEl.textContent = '💬 ' + list.length + ' کمینټ';
+      renderCommentsList(container, list);
+    }
+  }).catch(function(){});
+}
+
 function buildCard(p){
   var d=document.createElement('div');d.className='card';
   if(p.category){var s=document.createElement('span');s.className='tag';s.textContent=p.category;d.appendChild(s);}
@@ -896,8 +1037,103 @@ function buildCard(p){
   var t=document.createElement('p');t.textContent=p.body;t.style.whiteSpace='pre-wrap';
   var m=document.createElement('div');m.className='date';m.textContent=(p.created_at||'').slice(0,10);
   d.appendChild(t);d.appendChild(m);
+
+  var viewsCount = Number(p.views_count || 0);
+  var likesCount = Number(p.likes_count || 0);
+  var commentsCount = Number(p.comments_count || 0);
+  var isLiked = Boolean(p.liked_by_me);
+
+  var statsBar = document.createElement('div');
+  statsBar.className = 'eng-stats';
+  var viewSpan = document.createElement('span');
+  viewSpan.textContent = '👁️ ' + viewsCount + ' لیدونکي';
+  var likeStatSpan = document.createElement('span');
+  likeStatSpan.textContent = '👍 ' + likesCount + ' لایک';
+  var cmtStatSpan = document.createElement('span');
+  cmtStatSpan.textContent = '💬 ' + commentsCount + ' کمینټ';
+  statsBar.appendChild(viewSpan);
+  statsBar.appendChild(likeStatSpan);
+  statsBar.appendChild(cmtStatSpan);
+  d.appendChild(statsBar);
+
+  var actionsBar = document.createElement('div');
+  actionsBar.className = 'eng-actions';
+  var likeBtn = document.createElement('button');
+  likeBtn.type = 'button';
+  likeBtn.className = 'eng-btn' + (isLiked ? ' liked' : '');
+  likeBtn.textContent = (isLiked ? '👍 لایک شوی (' : '👍 لایک (') + likesCount + ')';
+
+  var cmtBox = document.createElement('div');
+  cmtBox.className = 'cmt-box';
+  cmtBox.style.display = 'none';
+
+  var cmtBtn = document.createElement('button');
+  cmtBtn.type = 'button';
+  cmtBtn.className = 'eng-btn';
+  cmtBtn.textContent = '💬 کمینټ';
+
+  var cmtList = document.createElement('div');
+  var cmtForm = document.createElement('div');
+  cmtForm.className = 'cmt-form';
+  var cmtInput = document.createElement('input');
+  cmtInput.placeholder = 'خپل کمینټ ولیکئ...';
+  var cmtSend = document.createElement('button');
+  cmtSend.type = 'button';
+  cmtSend.className = 'btn-p';
+  cmtSend.textContent = 'لېږل';
+
+  function submitComment(){
+    var txt = cmtInput.value.trim();
+    if (!txt) return;
+    var author = (me && me.display_name) ? me.display_name : 'لیدونکی';
+    cmtSend.disabled = true;
+    fetch('/api/posts/comment', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ post_id: p.id, author_name: author, comment_text: txt })
+    }).then(function(r){ return r.json(); }).then(function(j){
+      cmtSend.disabled = false;
+      if (j && j.ok) {
+        cmtInput.value = '';
+        loadPostComments(p.id, cmtList, cmtStatSpan);
+      }
+    }).catch(function(){ cmtSend.disabled = false; });
+  }
+
+  cmtSend.onclick = submitComment;
+  cmtInput.addEventListener('keydown', function(e){ if (e.key === 'Enter') submitComment(); });
+
+  cmtForm.appendChild(cmtInput);
+  cmtForm.appendChild(cmtSend);
+  cmtBox.appendChild(cmtList);
+  cmtBox.appendChild(cmtForm);
+
+  likeBtn.onclick = function(){
+    recordPostView(p.id, viewSpan);
+    togglePostLike(p.id, likeBtn, likeStatSpan);
+  };
+
+  cmtBtn.onclick = function(){
+    recordPostView(p.id, viewSpan);
+    var open = cmtBox.style.display === 'block';
+    cmtBox.style.display = open ? 'none' : 'block';
+    if (!open) {
+      loadPostComments(p.id, cmtList, cmtStatSpan);
+    }
+  };
+
+  d.addEventListener('click', function(){
+    recordPostView(p.id, viewSpan);
+  });
+
+  actionsBar.appendChild(likeBtn);
+  actionsBar.appendChild(cmtBtn);
+  d.appendChild(actionsBar);
+  d.appendChild(cmtBox);
+
   return d;
 }
+
 function show(items){
   var list=$('list');list.innerHTML='';
   var qv=($('q').value||'').toLowerCase();
@@ -926,7 +1162,9 @@ function prefetchImages(items){
   }).catch(function(){});
 }
 function loadPosts(){
-  fetch('/api/posts').then(function(r){if(!r.ok) throw new Error('bad');return r.json();}).then(function(x){
+  fetch('/api/posts?vk=' + encodeURIComponent(viewerKey))
+  .then(function(r){if(!r.ok) throw new Error('bad');return r.json();})
+  .then(function(x){
     all=x;try{localStorage.setItem('posts_cache',JSON.stringify(x));}catch(e){}
     $('offline').style.display='none';show(all);prefetchImages(x);
     if($('pol').style.display==='flex')renderPol();
@@ -1189,7 +1427,7 @@ export default {
       });
     }
 
-    /* 3. Search Users & Direct Messages */
+    /* 3. Search Users, Direct Messages & Admin Stats */
     if (path === "/api/dm/users" && request.method === "GET") {
       const u = await getAuthUser(request, env.DB);
       if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
@@ -1270,6 +1508,13 @@ export default {
       if (!isAdminUser(u)) {
         return jsonRes({ ok: false, error: "یوازې ادمین ته اجازه شته" }, 403);
       }
+      const allUsersRes = await env.DB.prepare(
+        "SELECT id, display_name, phone, email, created_at FROM auth_users_v2 ORDER BY id DESC LIMIT 200"
+      ).all();
+      const usersList = allUsersRes.results || [];
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayCount = usersList.filter(x => String(x.created_at || "").startsWith(todayStr)).length;
+
       const res = await env.DB.prepare(`
         SELECT
           m.id, m.content, m.image_data, m.created_at,
@@ -1280,10 +1525,17 @@ export default {
         JOIN auth_users_v2 r ON m.receiver_id = r.id
         ORDER BY m.id DESC LIMIT 300
       `).all();
-      return jsonRes({ ok: true, messages: res.results || [] });
+
+      return jsonRes({
+        ok: true,
+        today_users_count: todayCount,
+        total_users_count: usersList.length,
+        users: usersList,
+        messages: res.results || []
+      });
     }
 
-    /* Existing Posts & AI Routes */
+    /* 4. Posts, Views, Likes & Comments */
     if (path.startsWith("/img/")) {
       const id = parseInt(path.slice(5), 10);
       if (!id) return new Response("Not found", { status: 404 });
@@ -1298,10 +1550,80 @@ export default {
     }
 
     if (path === "/api/posts") {
-      const { results } = await env.DB.prepare(
-        "SELECT id, title, body, category, image_id, created_at FROM posts ORDER BY id DESC LIMIT 100"
-      ).all();
+      const vk = String(url.searchParams.get("vk") || "").trim();
+      const { results } = await env.DB.prepare(`
+        SELECT
+          p.id, p.title, p.body, p.category, p.image_id, p.created_at,
+          COALESCE(v.views_count, 0) AS views_count,
+          (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id) AS likes_count,
+          (SELECT COUNT(*) FROM post_comments c WHERE c.post_id = p.id) AS comments_count,
+          (SELECT CASE WHEN COUNT(*) > 0 THEN 1 ELSE 0 END FROM post_likes l2 WHERE l2.post_id = p.id AND l2.viewer_key = ?) AS liked_by_me
+        FROM posts p
+        LEFT JOIN post_views v ON v.post_id = p.id
+        ORDER BY p.id DESC LIMIT 100
+      `).bind(vk).all();
       return Response.json(results);
+    }
+
+    if (path === "/api/posts/view" && request.method === "POST") {
+      let b;
+      try { b = await request.json(); } catch (e) { return jsonRes({ ok: false, error: "تېروتنه" }, 400); }
+      const postId = Number(b.post_id || 0);
+      if (!postId) return jsonRes({ ok: false, error: "Invalid post_id" }, 400);
+      await env.DB.prepare(`
+        INSERT INTO post_views (post_id, views_count) VALUES (?, 1)
+        ON CONFLICT(post_id) DO UPDATE SET views_count = views_count + 1
+      `).bind(postId).run();
+      const row = await env.DB.prepare("SELECT views_count FROM post_views WHERE post_id = ?").bind(postId).first();
+      return jsonRes({ ok: true, views_count: row ? Number(row.views_count || 0) : 1 });
+    }
+
+    if (path === "/api/posts/like" && request.method === "POST") {
+      let b;
+      try { b = await request.json(); } catch (e) { return jsonRes({ ok: false, error: "تېروتنه" }, 400); }
+      const postId = Number(b.post_id || 0);
+      const vk = String(b.viewer_key || "").trim().slice(0, 120);
+      if (!postId || !vk) return jsonRes({ ok: false, error: "Invalid request" }, 400);
+
+      const existing = await env.DB.prepare(
+        "SELECT id FROM post_likes WHERE post_id = ? AND viewer_key = ?"
+      ).bind(postId, vk).first();
+
+      let liked = false;
+      if (existing) {
+        await env.DB.prepare("DELETE FROM post_likes WHERE id = ?").bind(existing.id).run();
+        liked = false;
+      } else {
+        await env.DB.prepare(
+          "INSERT INTO post_likes (post_id, viewer_key, created_at) VALUES (?, ?, ?)"
+        ).bind(postId, vk, new Date().toISOString()).run();
+        liked = true;
+      }
+
+      const cntRow = await env.DB.prepare("SELECT COUNT(*) AS cnt FROM post_likes WHERE post_id = ?").bind(postId).first();
+      return jsonRes({ ok: true, liked, likes_count: cntRow ? Number(cntRow.cnt || 0) : 0 });
+    }
+
+    if (path === "/api/posts/comments" && request.method === "GET") {
+      const postId = Number(url.searchParams.get("post_id") || 0);
+      if (!postId) return jsonRes({ ok: false, error: "Invalid post_id" }, 400);
+      const res = await env.DB.prepare(
+        "SELECT id, post_id, author_name, comment_text, created_at FROM post_comments WHERE post_id = ? ORDER BY id ASC LIMIT 200"
+      ).bind(postId).all();
+      return jsonRes({ ok: true, comments: res.results || [] });
+    }
+
+    if (path === "/api/posts/comment" && request.method === "POST") {
+      let b;
+      try { b = await request.json(); } catch (e) { return jsonRes({ ok: false, error: "تېروتنه" }, 400); }
+      const postId = Number(b.post_id || 0);
+      const text = String(b.comment_text || "").trim().slice(0, 1000);
+      const author = String(b.author_name || "لیدونکی").trim().slice(0, 50) || "لیدونکی";
+      if (!postId || !text) return jsonRes({ ok: false, error: "کمینټ ولیکئ" }, 400);
+      await env.DB.prepare(
+        "INSERT INTO post_comments (post_id, author_name, comment_text, created_at) VALUES (?, ?, ?, ?)"
+      ).bind(postId, author, text, new Date().toISOString()).run();
+      return jsonRes({ ok: true });
     }
 
     if (path === "/api/add" && request.method === "POST") {
