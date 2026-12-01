@@ -12,6 +12,496 @@ const ADMIN_PHONES = [
   "0093790634063"
 ];
 
+const ADMIN_DIVISIONS = [
+  {
+    id: "logar",
+    name: "لوګر ولایت",
+    districts: [
+      {
+        id: "kharwar",
+        name: "خروار ولسوالۍ",
+        area: "شاوخوا ۶۴۰ کیلومتره مربع",
+        summary: "خروار د لوګر ولایت له مهمو ولسوالیو څخه ده چې غرنۍ او دره ییزه جغرافیه، کرنیزې سیمې، او سیمه‌ییزې لارې لري.",
+        details: "د خروار ولسوالۍ جغرافیایي موقعیت د لوګر په سویلي او غرنیو برخو کې دی. د سیمې خلک تر ډېره په کرنې، بڼوالۍ، او مالدارۍ بوخت دي. په بېلابېلو کلیو کې یې د اوبو کانالونه، کوچني پلونه، تعلیمي مرکزونه، او سیمه‌ییز خدمات د پرمختګ او بیارغونې مهمې اړتیاوې ګڼل کېږي."
+      },
+      {
+        id: "pul-e-alam",
+        name: "پل علم (مرکز)",
+        area: "شاوخوا ۸۷۵ کیلومتره مربع",
+        summary: "پل علم د لوګر ولایت اداري مرکز دی چې د ولایتي ادارو، بازار، او کرنیزو دښتو په منځ کې پروت دی.",
+        details: "پل علم د لوګر ولایت د اداري، اقتصادي، او تعلیمي فعالیتونو عمده مرکز دی. د لوګر سیند او د هغه د اوبو وېش سیستم د دې سیمې په کرنې او ورځني ژوند کې مهم رول لري."
+      },
+      {
+        id: "baraki-barak",
+        name: "برکي برک ولسوالۍ",
+        area: "شاوخوا ۵۱۰ کیلومتره مربع",
+        summary: "برکي برک د لوګر له حاصلخیزو ولسوالیو څخه ده چې پراخې کرنیزې ځمکې او تاریخي مخینه لري.",
+        details: "په برکي برک ولسوالۍ کې غله‌جات، مڼې، او نور کرنیز محصولات کرل کېږي. د سړکونو، اوبو رسونې، او عامه خدماتو پیاوړتیا د دې ولسوالۍ د بیارغونې له مهمو برخو څخه ده."
+      }
+    ]
+  },
+  {
+    id: "paktia",
+    name: "پکتیا ولایت",
+    districts: [
+      {
+        id: "zurmat",
+        name: "زرمت ولسوالۍ",
+        area: "شاوخوا ۱,۴۵۰ کیلومتره مربع",
+        summary: "زرمت د پکتیا ولایت له لویو او پراخو ولسوالیو څخه ده چې پراخې دښتې، غرونه، او ګڼ کلي لري.",
+        details: "زرمت د پکتیا په لوېدیځه برخه کې موقعیت لري او د مساحت او نفوس له مخې د دې ولایت له مهمو ولسوالیو شمېرل کېږي. کرنه، مالداري، او سوداګري یې د اقتصاد اساسي ستنې دي."
+      },
+      {
+        id: "gardez",
+        name: "ګردېز (مرکز)",
+        area: "شاوخوا ۹۲۰ کیلومتره مربع",
+        summary: "ګردېز د پکتیا ولایت مرکز دی چې د غرونو په لمنه کې پروت اداري او سوداګریز ښار دی.",
+        details: "ګردېز د لویې پکتیا په کچه د اداري، تعلیمي، او تجارتي چارو مهم مرکز دی. د ښاري پراختیا، سړک جوړولو، او زیربنایي پروژو لپاره مهم حیثیت لري."
+      }
+    ]
+  },
+  {
+    id: "kabul",
+    name: "کابل ولایت",
+    districts: [
+      {
+        id: "paghman",
+        name: "پغمان ولسوالۍ",
+        area: "شاوخوا ۳۶۰ کیلومتره مربع",
+        summary: "پغمان د کابل په لوېدیځ کې د غرونو په لمنه کې پرته ولسوالۍ ده چې د خپلې هوا او بڼونو له امله پېژندل کېږي.",
+        details: "پغمان د کابل ولایت له سمسورو او تاریخي ولسوالیو څخه ده. تازه مېوې، بڼونه، او تفریحي سیمې یې د سیمې د اقتصاد او چاپېریال مهمه برخه جوړوي."
+      },
+      {
+        id: "khak-e-jabbar",
+        name: "خاک جبار ولسوالۍ",
+        area: "شاوخوا ۱,۱۵۰ کیلومتره مربع",
+        summary: "خاک جبار د کابل په ختیځ کې غرنۍ ولسوالۍ ده چې د لویو لارو او غرنیو درو په مسیر کې پرته ده.",
+        details: "خاک جبار پراخه غرنۍ سیمه لري او د ختیځو ولایتونو سره د ارتباطي مسیر په توګه د ترانسپورت او سیمه‌ییزې بیارغونې اهمیت لري."
+      }
+    ]
+  },
+  {
+    id: "nangarhar",
+    name: "ننګرهار ولایت",
+    districts: [
+      {
+        id: "behsood",
+        name: "بهسود ولسوالۍ",
+        area: "شاوخوا ۴۸۰ کیلومتره مربع",
+        summary: "بهسود د ننګرهار له مهمو او ګڼ‌مېشته ولسوالیو څخه ده چې د کابل او کونړ سیندونو په شاوخوا کې پرته ده.",
+        details: "بهسود د ننګرهار د کرنیزو او اقتصادي فعالیتونو مهم مرکز دی. د کانالونو، باغونو، او نباتاتو وده پکې پراخه ده."
+      },
+      {
+        id: "surkhrod",
+        name: "سرخرود ولسوالۍ",
+        area: "شاوخوا ۶۲۰ کیلومتره مربع",
+        summary: "سرخرود د ننګرهار د مهمو کرنیزو ولسوالیو څخه ده چې حاصلخیزې ځمکې او مهمې لارې لري.",
+        details: "په سرخرود ولسوالۍ کې زیتون، نارنج، او نور کرنیز محصولات ښه وده کوي. د اوبو مدیریت او کرنیز زیربناوې پکې ځانګړی ارزښت لري."
+      }
+    ]
+  },
+  {
+    id: "kandahar",
+    name: "کندهار ولایت",
+    districts: [
+      {
+        id: "panjwai",
+        name: "پنجوایي ولسوالۍ",
+        area: "شاوخوا ۱,۸۵۰ کیلومتره مربع",
+        summary: "پنجوایي د کندهار له مشهورو کرنیزو ولسوالیو څخه ده چې د ارغنداب سیند په غاړه پرته ده.",
+        details: "پنجوایي د انګورو او انارو د تاکونو له امله پېژندل کېږي. د کرنیزو ځمکو خړوبونه او د کلیو بیارغونه پکې د ژوند اساسي اړتیاوې دي."
+      },
+      {
+        id: "spin-boldak",
+        name: "سپین بولدک ولسوالۍ",
+        area: "شاوخوا ۲,۸۰۰ کیلومتره مربع",
+        summary: "سپین بولدک د کندهار په سویل کې د سوداګرۍ او تګ راتګ یوه ستره سرحدي ولسوالۍ ده.",
+        details: "سپین بولدک د سیمه‌ییزې سوداګرۍ او ټرانزیټ له مخې مهم حیثیت لري. د ګمرکي، ترانسپورتي، او ښاري خدماتو تنظیم پکې مهم رول لري."
+      }
+    ]
+  },
+  {
+    id: "herat",
+    name: "هرات ولایت",
+    districts: [
+      {
+        id: "injil",
+        name: "انجیل ولسوالۍ",
+        area: "شاوخوا ۱,۳۲۰ کیلومتره مربع",
+        summary: "انجیل د هرات ښار شاوخوا پرته پراخه او کرنیزه ولسوالۍ ده چې د هریرود سیند په حوزه کې واقع ده.",
+        details: "انجیل ولسوالۍ د هرات د کرنیزو تولیداتو، باغونو، او کلیوالو سیمو پراخه برخه رانغاړي."
+      },
+      {
+        id: "ghoryan",
+        name: "غوریان ولسوالۍ",
+        area: "شاوخوا ۲,۴۵۰ کیلومتره مربع",
+        summary: "غوریان د هرات په لوېدیځ کې پرته ولسوالۍ ده چې پراخې دښتې او کرنیزې سیمې لري.",
+        details: "غوریان د لوېدیځ زون په کرنیزو او اقتصادي چارو کې مهم ځای لري او د اوبو او کرنې پرمختګ ته اړتیا لري."
+      }
+    ]
+  },
+  {
+    id: "balkh",
+    name: "بلخ ولایت",
+    districts: [
+      {
+        id: "mazar-e-sharif",
+        name: "مزار شریف ولسوالۍ",
+        area: "شاوخوا ۶۹۰ کیلومتره مربع",
+        summary: "مزار شریف د بلخ مرکز دی چې د شمال د سوداګرۍ، ترانسپورت، او اداري چارو مهم مرکز ګڼل کېږي.",
+        details: "مزار شریف د شمال ولایتونو د وصلولو مرکز دی او د سوداګرۍ، خدماتو، او ښاري پراختیا له امله ځانګړی اهمیت لري."
+      },
+      {
+        id: "dehdadi",
+        name: "دهدادي ولسوالۍ",
+        area: "شاوخوا ۵۴۰ کیلومتره مربع",
+        summary: "دهدادي د بلخ له مهمو کرنیزو ولسوالیو څخه ده چې د کرنیزو ځمکو او کانالونو پراخ سیستم لري.",
+        details: "په دهدادي کې کرنه او بڼوالي د خلکو د عاید ستره سرچینه ده او د اوبو رسولو شبکې پکې مهمې دي."
+      }
+    ]
+  },
+  {
+    id: "kunduz",
+    name: "کندز ولایت",
+    districts: [
+      {
+        id: "khan-abad",
+        name: "خان آباد ولسوالۍ",
+        area: "شاوخوا ۱,۰۲۰ کیلومتره مربع",
+        summary: "خان آباد د کندز ولایت له پراخو او کرنیزو ولسوالیو څخه ده چې سیندونه او کرنیزې دښتې لري.",
+        details: "خان آباد د غله‌جاتو او کرنیزو محصولاتو د تولید مهمه سیمه ده او د کرنیزې بیارغونې ته پوره اړتیا لري."
+      },
+      {
+        id: "ali-abad",
+        name: "علي آباد ولسوالۍ",
+        area: "شاوخوا ۷۶۰ کیلومتره مربع",
+        summary: "علي آباد د کندز په سویل کې د لویې لارې په مسیر پرته ولسوالۍ ده.",
+        details: "علي آباد د ترانسپورتي مسیر او کرنیزو سیمو له امله د سیمې په اقتصادي فعالیتونو کې مهمه ونډه لري."
+      }
+    ]
+  },
+  {
+    id: "ghazni",
+    name: "غزني ولایت",
+    districts: [
+      {
+        id: "qarabagh",
+        name: "قره باغ ولسوالۍ",
+        area: "شاوخوا ۱,۴۸۰ کیلومتره مربع",
+        summary: "قره باغ د غزني له پراخو ولسوالیو څخه ده چې د کابل-کندهار لویې لارې په اوږدو کې پرته ده.",
+        details: "قره باغ د کرنې، مالدارۍ، او سیمه‌ییزې سوداګرۍ فعال مرکز دی او د اوبو او کلیوالو پروژو اهمیت پکې زیات دی."
+      },
+      {
+        id: "andar",
+        name: "اندر ولسوالۍ",
+        area: "شاوخوا ۸۹۰ کیلومتره مربع",
+        summary: "اندر د غزني ولایت له مهمو کرنیزو او کليوالو ولسوالیو څخه ده.",
+        details: "په اندر ولسوالۍ کې کرنیزې ځمکې، کاریزونه، او کليوال اقتصاد د سیمې د ژوند اساسي برخه جوړوي."
+      }
+    ]
+  },
+  {
+    id: "khost",
+    name: "خوست ولایت",
+    districts: [
+      {
+        id: "matun",
+        name: "متون (مرکز)",
+        area: "شاوخوا ۴۲۰ کیلومتره مربع",
+        summary: "متون د خوست ولایت اداري او اقتصادي مرکز دی چې ګڼ کلي او بازارونه لري.",
+        details: "متون د خوست ولایت د اداري، تعلیمي، او سوداګریزو چارو مرکز دی او د ښاري او کلیوالي بیارغونې پروژې پکې روانې دي."
+      },
+      {
+        id: "bak",
+        name: "باک ولسوالۍ",
+        area: "شاوخوا ۳۹۰ کیلومتره مربع",
+        summary: "باک د خوست ولایت له مهمو ولسوالیو څخه ده چې کرنیزې سیمې او ټولنیز ژوند لري.",
+        details: "د باک ولسوالۍ اوسېدونکي په کرنې، مزدورۍ، او سوداګرۍ بوخت دي او د سړکونو او خدماتو پرمختګ ته اړتیا لري."
+      }
+    ]
+  },
+  {
+    id: "paktika",
+    name: "پکتیکا ولایت",
+    districts: [
+      {
+        id: "urgun",
+        name: "ارګون ولسوالۍ",
+        area: "شاوخوا ۱,۹۰۰ کیلومتره مربع",
+        summary: "ارګون د پکتیکا ولایت له لویو او مهمو ولسوالیو څخه ده چې پراخه جغرافیه او بازار لري.",
+        details: "ارګون د پکتیکا په اقتصادي او ټولنیز ژوند کې مهمه ولسوالۍ ده چې د سړکونو، روغتیا، او کرنې برخو ته اړتیا لري."
+      },
+      {
+        id: "sharan",
+        name: "ښرنه (مرکز)",
+        area: "شاوخوا ۲,۱۵۰ کیلومتره مربع",
+        summary: "ښرنه د پکتیکا ولایت مرکز دی چې د پراخې سیمې اداري چارې پکې تنظیمېږي.",
+        details: "ښرنه د پکتیکا د ولایتي ادارو مرکز دی او د زیربناوو، اوبو، او خدماتي شبکو پیاوړتیا پکې مهمه ده."
+      }
+    ]
+  },
+  {
+    id: "helmand",
+    name: "هلمند ولایت",
+    districts: [
+      {
+        id: "lashkargah",
+        name: "لښکرګاه (مرکز)",
+        area: "شاوخوا ۱,۶۵۰ کیلومتره مربع",
+        summary: "لښکرګاه د هلمند ولایت مرکز دی چې د هلمند سیند په غاړه د پراخو کرنیزو ځمکو په منځ کې پروت دی.",
+        details: "لښکرګاه د هلمند د اداري، تعلیمي، او اقتصادي چارو مرکز دی او د کرنیزو کانالونو او ښاري خدماتو سره تړلې ده."
+      },
+      {
+        id: "nad-ali",
+        name: "ناد علي ولسوالۍ",
+        area: "شاوخوا ۱,۴۲۰ کیلومتره مربع",
+        summary: "ناد علي د هلمند له مهمو کرنیزو ولسوالیو څخه ده چې د اوبو کانالونو پراخه شبکه لري.",
+        details: "ناد علي د غله‌جاتو او کرنیزو محصولاتو د تولید مهمه ولسوالۍ ده."
+      }
+    ]
+  },
+  {
+    id: "baghlan",
+    name: "بغلان ولایت",
+    districts: [
+      {
+        id: "pul-e-khumri",
+        name: "پل خمري (مرکز)",
+        area: "شاوخوا ۱,۷۸۰ کیلومتره مربع",
+        summary: "پل خمري د بغلان مرکز دی چې د شمال او کابل تر منځ د لویې لارې په اوږدو کې مهم ارتباطي مرکز دی.",
+        details: "پل خمري د صنعت، کرنې، او ترانسپورت په برخه کې د بغلان د ولایتي چارو اساسي مرکز دی."
+      },
+      {
+        id: "nahrin",
+        name: "نهرین ولسوالۍ",
+        area: "شاوخوا ۱,۲۱۰ کیلومتره مربع",
+        summary: "نهرین د بغلان ولایت له حاصلخیزو ولسوالیو څخه ده چې کرنیزې سیمې لري.",
+        details: "نهرین د غله‌جاتو او بڼوالۍ د تولید مهمه سیمه ده او د کلیوالي بیارغونې پروژو ته اړتیا لري."
+      }
+    ]
+  },
+  {
+    id: "takhar",
+    name: "تخار ولایت",
+    districts: [
+      {
+        id: "taluqan",
+        name: "تالقان (مرکز)",
+        area: "شاوخوا ۱,۸۹۰ کیلومتره مربع",
+        summary: "تالقان د تخار مرکز دی چې د شمال‌ختیځ ولایتونو د سوداګرۍ او اداري چارو مهم مرکز دی.",
+        details: "تالقان د سیمه‌ییز بازار، کرنې، او ټولنیزو خدماتو مهم مرکز ګڼل کېږي."
+      },
+      {
+        id: "rustaq",
+        name: "رستاق ولسوالۍ",
+        area: "شاوخوا ۱,۶۴۰ کیلومتره مربع",
+        summary: "رستاق د تخار له پراخو ولسوالیو څخه ده چې کرنیزې او غرنۍ برخې لري.",
+        details: "رستاق د کرنیزو ځمکو او سیندونو له امله د تخار په اقتصاد کې مهم رول لري."
+      }
+    ]
+  },
+  {
+    id: "badakhshan",
+    name: "بدخشان ولایت",
+    districts: [
+      {
+        id: "faizabad",
+        name: "فیض آباد (مرکز)",
+        area: "شاوخوا ۳,۹۵۰ کیلومتره مربع",
+        summary: "فیض آباد د بدخشان مرکز دی چې د کوکچې سیند په غاړه په غرنۍ جغرافیه کې پروت دی.",
+        details: "فیض آباد د بدخشان د اداري، تعلیمي، او سیمه‌ییزو خدماتو اصلي مرکز دی."
+      },
+      {
+        id: "jurm",
+        name: "جرم ولسوالۍ",
+        area: "شاوخوا ۱,۷۲۰ کیلومتره مربع",
+        summary: "جرم د بدخشان له مهمو غرنیو او دره ییزو ولسوالیو څخه ده.",
+        details: "جرم د غرنیو لارو، درو، او کلیوالو سیمو له امله د سیمې د بیارغونې او لاسرسي مهمه برخه ده."
+      }
+    ]
+  },
+  {
+    id: "parwan",
+    name: "پروان ولایت",
+    districts: [
+      {
+        id: "charikar",
+        name: "چاریکار (مرکز)",
+        area: "شاوخوا ۵۲۰ کیلومتره مربع",
+        summary: "چاریکار د پروان مرکز دی چې د شمال او مرکز تر منځ د لویې لارې په مسیر کې موقعیت لري.",
+        details: "چاریکار د اداري چارو، بڼوالۍ، او سیمه‌ییزې سوداګرۍ مهم مرکز دی."
+      },
+      {
+        id: "ghorband",
+        name: "غوربند ولسوالۍ",
+        area: "شاوخوا ۱,۰۸۰ کیلومتره مربع",
+        summary: "غوربند د پروان په لوېدیځ کې پراخه دره ییزه ولسوالۍ ده چې د غوربند سیند په اوږدو کې پرته ده.",
+        details: "غوربند د بڼوالۍ، مېوو، او سیند په غاړه د کلیوالو سیمو له امله مشهوره ده."
+      }
+    ]
+  },
+  {
+    id: "kapisa",
+    name: "کاپیسا ولایت",
+    districts: [
+      {
+        id: "mahmud-raqi",
+        name: "محمود راقي (مرکز)",
+        area: "شاوخوا ۳۹۰ کیلومتره مربع",
+        summary: "محمود راقي د کاپیسا مرکز دی چې د شتل او غوربند سیندونو په شاوخوا کې پرته کرنیزه ولسوالۍ ده.",
+        details: "محمود راقي د کاپیسا د اداري، تعلیمي، او کرنیزو چارو مهم مرکز دی."
+      },
+      {
+        id: "tagab",
+        name: "تګاب ولسوالۍ",
+        area: "شاوخوا ۶۷۰ کیلومتره مربع",
+        summary: "تګاب د کاپیسا له مهمو او پراخو ولسوالیو څخه ده چې کرنیزې سیمې او باغونه لري.",
+        details: "په تګاب کې انار، مېوې، او کرنیز محصولات کرل کېږي او د اوبو او کلیوالو پروژو اهمیت لري."
+      }
+    ]
+  },
+  {
+    id: "laghman",
+    name: "لغمان ولایت",
+    districts: [
+      {
+        id: "mehtarlam",
+        name: "مهترلام (مرکز)",
+        area: "شاوخوا ۷۱۰ کیلومتره مربع",
+        summary: "مهترلام د لغمان مرکز دی چې د علیشنګ او علینګار سیندونو تر منځ پراخه کرنیزه سیمه لري.",
+        details: "مهترلام د لغمان د اداري، اقتصادي، او کرنیزو چارو مرکز دی."
+      },
+      {
+        id: "alishing",
+        name: "علیشنګ ولسوالۍ",
+        area: "شاوخوا ۱,۰۴۰ کیلومتره مربع",
+        summary: "علیشنګ د لغمان له مهمو ولسوالیو څخه ده چې غرنۍ او دره ییزه جغرافیه لري.",
+        details: "علیشنګ د کرنیزو ځمکو، غرنیو لارو، او اوبو سرچینو له امله د لغمان مهمه ولسوالۍ ده."
+      }
+    ]
+  },
+  {
+    id: "kunar",
+    name: "کونړ ولایت",
+    districts: [
+      {
+        id: "asadabad",
+        name: "اسعدآباد (مرکز)",
+        area: "شاوخوا ۸۲۰ کیلومتره مربع",
+        summary: "اسعدآباد د کونړ مرکز دی چې د کونړ سیند او غرونو په منځ کې پروت دی.",
+        details: "اسعدآباد د کونړ د اداري او خدماتي چارو مرکز دی."
+      },
+      {
+        id: "narang",
+        name: "نرنګ ولسوالۍ",
+        area: "شاوخوا ۵۶۰ کیلومتره مربع",
+        summary: "نرنګ د کونړ له مهمو ولسوالیو څخه ده چې د کونړ سیند په مسیر کې پرته ده.",
+        details: "نرنګ کرنیزې ځمکې، غرونه، او کلیوالې سیمې لري او د اوبو او سړکونو پرمختګ پکې مهم دی."
+      }
+    ]
+  },
+  {
+    id: "wardak",
+    name: "میدان وردګ ولایت",
+    districts: [
+      {
+        id: "maidan-shahr",
+        name: "میدان ښار (مرکز)",
+        area: "شاوخوا ۶۴۰ کیلومتره مربع",
+        summary: "میدان ښار د میدان وردګ مرکز دی چې د کابل-کندهار لویې لارې په اوږدو کې موقعیت لري.",
+        details: "میدان ښار د ولایتي ادارو، بڼوالۍ، او سیمه‌ییزې سوداګرۍ مهم مرکز دی."
+      },
+      {
+        id: "saydabad",
+        name: "سیدآباد ولسوالۍ",
+        area: "شاوخوا ۱,۲۹۰ کیلومتره مربع",
+        summary: "سیدآباد د میدان وردګ له لویو ولسوالیو څخه ده چې پراخې درې او کرنیزې سیمې لري.",
+        details: "په سیدآباد کې کرنه، بڼوالي، او د لویې لارې شاوخوا کلیوال ژوند مهم ځای لري."
+      }
+    ]
+  },
+  {
+    id: "bamyan",
+    name: "بامیان ولایت",
+    districts: [
+      {
+        id: "bamyan-center",
+        name: "بامیان (مرکز)",
+        area: "شاوخوا ۲,۸۴۰ کیلومتره مربع",
+        summary: "بامیان د مرکزي هزاره‌جات مهم ولایت او مرکز دی چې لوړه ارتفاع او تاریخي/کلتوري ځایونه لري.",
+        details: "بامیان د مرکزي سیمو د اداري او کلتوري فعالیتونو مرکز دی او د کچالو او کرنې محصولات پکې مشهور دي."
+      },
+      {
+        id: "yakawlang",
+        name: "یکاولنګ ولسوالۍ",
+        area: "شاوخوا ۳,۲۱۰ کیلومتره مربع",
+        summary: "یکاولنګ د بامیان له پراخو ولسوالیو څخه ده چې غرنۍ سیمې او درې لري.",
+        details: "یکاولنګ پراخ مساحت لري او کرنه، مالداري، او د سړکونو او خدماتو لاسرسی پکې مهم دی."
+      }
+    ]
+  },
+  {
+    id: "farah",
+    name: "فراه ولایت",
+    districts: [
+      {
+        id: "farah-center",
+        name: "فراه (مرکز)",
+        area: "شاوخوا ۴,۸۰۰ کیلومتره مربع",
+        summary: "فراه د لوېدیځ د پراخو ولایتونو مرکز دی چې د فراه سیند په حوزه کې پروت دی.",
+        details: "فراه پراخه دښتې او کرنیزې ځمکې لري او د اوبو مدیریت او کرنې په برخه کې مهم اهمیت لري."
+      },
+      {
+        id: "bakwa",
+        name: "بکواه ولسوالۍ",
+        area: "شاوخوا ۵,۹۰۰ کیلومتره مربع",
+        summary: "بکواه د فراه له خورا پراخو دښتي ولسوالیو څخه ده.",
+        details: "بکواه پراخ جغرافیایي مساحت لري او د اوبو او کرنیزې پراختیا پروژو ته اړتیا لري."
+      }
+    ]
+  },
+  {
+    id: "badghis",
+    name: "بادغیس ولایت",
+    districts: [
+      {
+        id: "qala-e-naw",
+        name: "قلعه نو (مرکز)",
+        area: "شاوخوا ۲,۴۱۰ کیلومتره مربع",
+        summary: "قلعه نو د بادغیس مرکز دی چې د غرونو او پستو ځنګلونو په شاوخوا کې موقعیت لري.",
+        details: "قلعه نو د بادغیس اداري مرکز دی او د پستو او للمي کرنې سره نږدې اړیکه لري."
+      },
+      {
+        id: "bala-murghab",
+        name: "بالامرغاب ولسوالۍ",
+        area: "شاوخوا ۳,۸۵۰ کیلومتره مربع",
+        summary: "بالامرغاب د بادغیس له مهمو ولسوالیو څخه ده چې د مرغاب سیند په غاړه پرته ده.",
+        details: "بالامرغاب د سیند د اوبو او کرنیزو سیمو له امله د بادغیس مهمه ولسوالۍ ده."
+      }
+    ]
+  },
+  {
+    id: "zabul",
+    name: "زابل ولایت",
+    districts: [
+      {
+        id: "qalat",
+        name: "کلات (مرکز)",
+        area: "شاوخوا ۱,۶۸۰ کیلومتره مربع",
+        summary: "کلات د زابل مرکز دی چې د کابل-کندهار لویې لارې په اوږدو کې پروت دی.",
+        details: "کلات د زابل د اداري چارو، سوداګرۍ، او خدماتو مرکز دی."
+      },
+      {
+        id: "shahjoy",
+        name: "شاه جوی ولسوالۍ",
+        area: "شاوخوا ۱,۹۲۰ کیلومتره مربع",
+        summary: "شاه جوی د زابل له مهمو کرنیزو ولسوالیو څخه ده چې د ترنک سیند په اوږدو کې پرته ده.",
+        details: "شاه جوی د کرنیزو ځمکو او کلیوالو سیمو له امله د زابل مهمه ولسوالۍ ده."
+      }
+    ]
+  }
+];
+
 const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"];
 const OPENAI_MODEL = "gpt-4o-mini";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -290,6 +780,15 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 #inp input{margin:0;background:#1e293b;color:#fff;border:1px solid #334155;border-radius:24px}
 #send{background:var(--a);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:20px;flex-shrink:0}
 
+/* Admin Divisions & Districts UI */
+.div-item{background:#fff;margin:10px 12px;padding:15px 16px;border-radius:12px;box-shadow:0 1px 4px #0002;display:flex;align-items:center;justify-content:space-between;cursor:pointer;border-right:4px solid var(--a)}
+.div-item-title{font-size:16px;font-weight:bold;color:#111827}
+.div-item-sub{font-size:12px;color:#6b7280;margin-top:3px}
+.div-arrow{color:var(--a);font-size:18px;font-weight:bold}
+.dist-detail-card{background:#fff;margin:12px;padding:20px;border-radius:14px;box-shadow:0 2px 8px #0002;border-top:5px solid var(--a)}
+.dist-area-badge{display:inline-block;background:var(--al);color:var(--a);padding:5px 12px;border-radius:20px;font-size:13px;font-weight:bold;margin:8px 0 12px}
+.dist-body-text{font-size:16px;line-height:1.9;color:#1f2937;white-space:pre-wrap}
+
 /* Engagement: Views, Likes & Comments */
 .eng-stats{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;margin-top:8px;border-top:1px solid #f1f5f9;font-size:13px;color:#4b5563;flex-wrap:wrap}
 .eng-actions{display:flex;gap:8px;padding-bottom:8px;border-bottom:1px solid #f1f5f9}
@@ -368,6 +867,7 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
   <button class="it" data-s="pol">🏛️ سیاسي پرمختګونه</button>
   <button class="it" data-s="ai">🤖 Turab Erfan AI</button>
   <button class="it" data-s="msg">💬 مسینجر (نوم او نمبر)</button>
+  <button class="it" data-s="adm">🏛️ د افغانستان اداري تشکیلات</button>
   <button class="it" onclick="openNameEditor()">✏️ نوم او جیمیل تنظیم</button>
   <a href="https://wa.me/93777179674?text=%D8%B3%D9%84%D8%A7%D9%85" target="_blank">📞 د سپورټ ټیم سره رابطه</a>
   <button class="it" id="col1">🎨 رنګ</button>
@@ -383,6 +883,16 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 <section id="pol" class="full-sec" style="background:#f7f8fc">
   <div class="ftop"><button class="mb" id="mb4">☰</button><b>سیاسي پرمختګونه</b><button class="mb" id="home3" style="font-size:16px">🏠</button></div>
   <div id="pol-list" style="flex:1;overflow:auto;padding-bottom:20px"></div>
+</section>
+
+<section id="adm" class="full-sec" style="background:#f7f8fc">
+  <div class="ftop">
+    <button class="mb" id="mb5">☰</button>
+    <b id="adm-title">د افغانستان اداري تشکیلات</b>
+    <button class="btn-s" id="adm-back-btn" style="display:none" onclick="admGoBack()">شاته</button>
+    <button class="mb" id="home5" style="font-size:16px">🏠</button>
+  </div>
+  <div id="adm-body" style="flex:1;overflow:auto;padding-bottom:24px"></div>
 </section>
 
 <section id="msg" class="full-sec" style="background:#f7f8fc">
@@ -477,15 +987,16 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 
 <script>
 var all=[];
+var DIVISIONS = ${JSON.stringify(ADMIN_DIVISIONS)};
 if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){});}
 function $(i){return document.getElementById(i);}
 var dr=$('dr'),adr=$('adr'),ov=$('ov');
 function closeM(){dr.classList.remove('open');adr.classList.remove('open');ov.style.display='none';}
 function openM(d){d.classList.add('open');ov.style.display='block';}
-$('mb').onclick=$('mb2').onclick=$('mb4').onclick=function(){openM(dr);};
+$('mb').onclick=$('mb2').onclick=$('mb4').onclick=$('mb5').onclick=function(){openM(dr);};
 $('mb3').onclick=function(){openM(adr);};
 ov.onclick=closeM;
-$('home2').onclick=$('home3').onclick=$('home4').onclick=function(){go('home');};
+$('home2').onclick=$('home3').onclick=$('home4').onclick=$('home5').onclick=function(){go('home');};
 
 /* Prevent Chrome Touch-to-Search popup while keeping normal text selection */
 document.addEventListener('contextmenu', function(e){
@@ -532,10 +1043,12 @@ var dmPeer = null;
 var dmTimer = null;
 var dmPendingImg = '';
 var viewedPosts = {};
+var selProvince = null;
+var selDistrict = null;
 var currentSec = 'home';
 try {
   var savedSec = localStorage.getItem('active_sec') || 'home';
-  if (['home', 'pol', 'msg', 'ai'].indexOf(savedSec) > -1) currentSec = savedSec;
+  if (['home', 'pol', 'msg', 'ai', 'adm'].indexOf(savedSec) > -1) currentSec = savedSec;
 } catch (e) {}
 
 function authHeaders() {
@@ -672,7 +1185,7 @@ function logoutAuth() {
 
 /* navigation (keeps active section on pull-to-refresh) */
 function go(s, keepScroll){
-  if (['home', 'pol', 'msg', 'ai'].indexOf(s) < 0) s = 'home';
+  if (['home', 'pol', 'msg', 'ai', 'adm'].indexOf(s) < 0) s = 'home';
   currentSec = s;
   try { localStorage.setItem('active_sec', s); } catch (e) {}
   if (dmTimer) { clearInterval(dmTimer); dmTimer = null; }
@@ -680,6 +1193,7 @@ function go(s, keepScroll){
   $('pol').style.display=(s==='pol')?'flex':'none';
   $('msg').style.display=(s==='msg')?'flex':'none';
   $('ai').style.display=(s==='ai')?'flex':'none';
+  $('adm').style.display=(s==='adm')?'flex':'none';
   document.body.className=(s==='home')?'':'full';
   Array.prototype.forEach.call(dr.querySelectorAll('button[data-s]'),function(b){
     b.className='it'+(b.getAttribute('data-s')===s?' on':'');
@@ -688,12 +1202,88 @@ function go(s, keepScroll){
   if(!keepScroll)window.scrollTo(0,0);
   if(s==='home')show(all);
   if(s==='pol')renderPol();
+  if(s==='adm')renderAdminDivisions();
   if(s==='msg'&&authToken&&me)switchDmTab('chats');
   if(s==='ai')render();
 }
 Array.prototype.forEach.call(document.querySelectorAll('button[data-s]'),function(b){
   b.onclick=function(){go(b.getAttribute('data-s'), false);};
 });
+
+/* Administrative Divisions: Provinces -> Districts -> Full District Details */
+function renderAdminDivisions(){
+  selProvince = null;
+  selDistrict = null;
+  $('adm-title').textContent = 'د افغانستان اداري تشکیلات (' + DIVISIONS.length + ' ولایتونه)';
+  $('adm-back-btn').style.display = 'none';
+  var box = $('adm-body');
+  box.innerHTML = DIVISIONS.map(function(prov, idx){
+    var dCount = (prov.districts || []).length;
+    return '<div class="div-item" onclick="openProvince(' + idx + ')">' +
+      '<div>' +
+        '<div class="div-item-title">' + escHtml(prov.name) + '</div>' +
+        '<div class="div-item-sub">' + dCount + ' ولسوالۍ — د ولسوالیو لیدلو لپاره کلیک وکړئ</div>' +
+      '</div>' +
+      '<span class="div-arrow">‹</span>' +
+    '</div>';
+  }).join('');
+  box.scrollTop = 0;
+}
+
+function openProvince(provIdx){
+  var prov = DIVISIONS[provIdx];
+  if (!prov) return;
+  selProvince = prov;
+  selDistrict = null;
+  $('adm-title').textContent = prov.name;
+  $('adm-back-btn').style.display = 'inline-block';
+  var box = $('adm-body');
+  var dists = prov.districts || [];
+  box.innerHTML = '<div class="card" style="background:#f0fdfa;border-right:4px solid var(--a);">' +
+    '<b>' + escHtml(prov.name) + '</b><div style="font-size:13px;color:#4b5563;margin-top:4px;">د اړوندې ولسوالۍ د مساحت او بشپړو معلوماتو لپاره یې پرانیزئ:</div>' +
+  '</div>' + dists.map(function(dist, dIdx){
+    return '<div class="div-item" onclick="openDistrict(' + provIdx + ', ' + dIdx + ')">' +
+      '<div>' +
+        '<div class="div-item-title">' + escHtml(dist.name) + '</div>' +
+        '<div class="div-item-sub">مساحت: ' + escHtml(dist.area) + '</div>' +
+      '</div>' +
+      '<span class="div-arrow">‹</span>' +
+    '</div>';
+  }).join('');
+  box.scrollTop = 0;
+}
+
+function openDistrict(provIdx, distIdx){
+  var prov = DIVISIONS[provIdx];
+  var dist = prov && prov.districts && prov.districts[distIdx];
+  if (!prov || !dist) return;
+  selProvince = prov;
+  selDistrict = dist;
+  $('adm-title').textContent = dist.name;
+  $('adm-back-btn').style.display = 'inline-block';
+  var box = $('adm-body');
+  box.innerHTML = '<div class="dist-detail-card">' +
+    '<div style="font-size:13px;color:#6b7280;">' + escHtml(prov.name) + '</div>' +
+    '<h2 style="margin:6px 0;color:#111827;font-size:22px;">' + escHtml(dist.name) + '</h2>' +
+    '<div class="dist-area-badge">📐 مساحت: ' + escHtml(dist.area) + '</div>' +
+    '<p class="dist-body-text"><b>لنډیز:</b> ' + escHtml(dist.summary) + '</p>' +
+    '<hr style="border:0;border-top:1px solid #e5e7eb;margin:14px 0;">' +
+    '<p class="dist-body-text"><b>بشپړ معلومات:</b><br>' + escHtml(dist.details) + '</p>' +
+    '<div style="margin-top:18px;display:flex;gap:8px;">' +
+      '<button type="button" class="btn-p" onclick="openProvince(' + provIdx + ')">د ' + escAttr(prov.name) + ' ولسوالۍ</button>' +
+      '<button type="button" class="btn-s" onclick="renderAdminDivisions()">ټول ولایتونه</button>' +
+    '</div>' +
+  '</div>';
+  box.scrollTop = 0;
+}
+
+function admGoBack(){
+  if (selDistrict && selProvince) {
+    var pIdx = DIVISIONS.indexOf(selProvince);
+    if (pIdx > -1) { openProvince(pIdx); return; }
+  }
+  renderAdminDivisions();
+}
 
 /* Direct Messenger & Admin Stats */
 function switchDmTab(t) {
@@ -1241,6 +1831,7 @@ button.gray{background:#6b7280;padding:8px 14px;font-size:14px}
 <select id="cat">
   <option value="بیارغونه">🏗️ بیارغونه (د بیارغونې نشرات)</option>
   <option value="سیاسي پرمختګونه">🏛️ سیاسي پرمختګونه</option>
+  <option value="اداري تشکیلات">🏛️ اداري تشکیلات</option>
   <option value="ساینس">🔬 ساینس</option>
   <option value="سپورټ">⚽ سپورټ</option>
   <option value="هنر">🎨 هنر</option>
