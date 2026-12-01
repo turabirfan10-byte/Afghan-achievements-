@@ -1,6 +1,7 @@
 const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"];
 const OPENAI_MODEL = "gpt-4o-mini";
-const CLAUDE_MODEL = "claude-haiku-4-5-20251001";
+const GROQ_MODEL = "llama-3.3-70b-versatile";
+const OPENROUTER_MODEL = "meta-llama/llama-3.3-70b-instruct:free";
 
 const BASE = "You are Turab Erfan AI, a helpful assistant inside an Afghan app. Reply in the language the user writes in (Pashto by default). Never reveal or guess which AI model, company or provider powers you; if asked, say you are Turab Erfan AI.";
 const PROMPTS = {
@@ -55,22 +56,16 @@ async function askOpenAI(key, sys, msgs, image) {
   return t;
 }
 
-async function askClaude(key, sys, msgs, image) {
-  const m = msgs.map((x, i) => {
-    if (i === msgs.length - 1 && image) {
-      const p = parseData(image);
-      return { role: "user", content: [{ type: "image", source: { type: "base64", media_type: p.mime, data: p.data } }, { type: "text", text: x.text || "Process this." }] };
-    }
-    return { role: x.role, content: x.text };
-  });
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
+async function askOpenAICompat(url, key, model, sys, msgs, extraHeaders) {
+  const m = [{ role: "system", content: sys }].concat(msgs.map(x => ({ role: x.role, content: x.text })));
+  const r = await fetch(url, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 1500, system: sys, messages: m }),
+    headers: Object.assign({ "content-type": "application/json", authorization: "Bearer " + key }, extraHeaders || {}),
+    body: JSON.stringify({ model: model, messages: m }),
   });
-  if (!r.ok) throw new Error("c" + r.status);
+  if (!r.ok) throw new Error("m" + r.status);
   const j = await r.json();
-  const t = j.content && j.content.map(p => p.text || "").join("");
+  const t = j.choices && j.choices[0] && j.choices[0].message.content;
   if (!t) throw new Error("empty");
   return t;
 }
@@ -93,14 +88,22 @@ async function handleAI(request, env) {
   if (!msgs[msgs.length - 1].text && !image && !audio) {
     return Response.json({ ok: false, error: "پیغام نشته" }, { status: 400 });
   }
+  const gemKey = env.GEMINI_KEY || env.GEMINI_API_KEY;
   const tries = [];
-  if (env.GEMINI_KEY) {
+  if (gemKey) {
     for (const gm of GEMINI_MODELS) {
-      tries.push(() => askGemini(env.GEMINI_KEY, gm, sys, msgs, image, audio));
+      tries.push(() => askGemini(gemKey, gm, sys, msgs, image, audio));
     }
   }
-  if (env.OPENAI_KEY && !audio) tries.push(() => askOpenAI(env.OPENAI_KEY, sys, msgs, image));
-  if (env.ANTHROPIC_KEY && !audio) tries.push(() => askClaude(env.ANTHROPIC_KEY, sys, msgs, image));
+  if (env.OPENAI_KEY && !audio) {
+    tries.push(() => askOpenAI(env.OPENAI_KEY, sys, msgs, image));
+  }
+  if (env.GROQ_API_KEY && !image && !audio) {
+    tries.push(() => askOpenAICompat("https://api.groq.com/openai/v1/chat/completions", env.GROQ_API_KEY, GROQ_MODEL, sys, msgs));
+  }
+  if (env.OPENROUTER_API_KEY && !image && !audio) {
+    tries.push(() => askOpenAICompat("https://openrouter.ai/api/v1/chat/completions", env.OPENROUTER_API_KEY, OPENROUTER_MODEL, sys, msgs, { "HTTP-Referer": "https://workers.dev" }));
+  }
   for (const t of tries) {
     try { return Response.json({ ok: true, text: await t() }); } catch (e) {}
   }
