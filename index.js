@@ -245,7 +245,7 @@ const PAGE = `<!DOCTYPE html>
 <title>د افغانستان بیارغونه</title>
 <style>
 :root{--a:#0f766e;--al:#ccfbf1}
-*{-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+*{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:text;user-select:text;box-sizing:border-box}
 body{font-family:sans-serif;background:#f7f8fc;margin:0;color:#111827}
 header{background:var(--a);color:#fff;padding:14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;position:relative}
 body.full header{display:none}
@@ -487,6 +487,24 @@ $('mb3').onclick=function(){openM(adr);};
 ov.onclick=closeM;
 $('home2').onclick=$('home3').onclick=$('home4').onclick=function(){go('home');};
 
+/* Prevent Chrome Touch-to-Search popup while keeping normal text selection */
+document.addEventListener('contextmenu', function(e){
+  var t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+  e.preventDefault();
+}, { passive: false });
+
+document.addEventListener('touchend', function(){
+  setTimeout(function(){
+    var active = document.activeElement;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return;
+    var sel = window.getSelection && window.getSelection();
+    if (sel && sel.rangeCount > 0 && sel.toString().trim().length > 0) {
+      sel.removeAllRanges();
+    }
+  }, 50);
+}, { passive: true });
+
 /* colors */
 var COLS=[['#0f766e','#ccfbf1'],['#2563eb','#dbeafe'],['#7c3aed','#ede9fe'],['#db2777','#fce7f3'],['#ea580c','#ffedd5'],['#16a34a','#dcfce7'],['#dc2626','#fee2e2']];
 var ci=0;try{ci=parseInt(localStorage.getItem('ci')||'0',10)||0;}catch(e){}
@@ -514,6 +532,11 @@ var dmPeer = null;
 var dmTimer = null;
 var dmPendingImg = '';
 var viewedPosts = {};
+var currentSec = 'home';
+try {
+  var savedSec = localStorage.getItem('active_sec') || 'home';
+  if (['home', 'pol', 'msg', 'ai'].indexOf(savedSec) > -1) currentSec = savedSec;
+} catch (e) {}
 
 function authHeaders() {
   return { 'content-type': 'application/json', 'authorization': 'Bearer ' + authToken };
@@ -633,9 +656,7 @@ function unlockApp() {
   } else {
     $('dtabAdmin').style.display = 'none';
   }
-  if ($('msg').style.display === 'flex') {
-    switchDmTab('chats');
-  }
+  go(currentSec, true);
 }
 
 function logoutAuth() {
@@ -649,8 +670,11 @@ function logoutAuth() {
   $('authGate').style.display = 'flex';
 }
 
-/* navigation */
-function go(s){
+/* navigation (keeps active section on pull-to-refresh) */
+function go(s, keepScroll){
+  if (['home', 'pol', 'msg', 'ai'].indexOf(s) < 0) s = 'home';
+  currentSec = s;
+  try { localStorage.setItem('active_sec', s); } catch (e) {}
   if (dmTimer) { clearInterval(dmTimer); dmTimer = null; }
   $('home').style.display=(s==='home')?'block':'none';
   $('pol').style.display=(s==='pol')?'flex':'none';
@@ -660,14 +684,15 @@ function go(s){
   Array.prototype.forEach.call(dr.querySelectorAll('button[data-s]'),function(b){
     b.className='it'+(b.getAttribute('data-s')===s?' on':'');
   });
-  closeM();window.scrollTo(0,0);
+  closeM();
+  if(!keepScroll)window.scrollTo(0,0);
   if(s==='home')show(all);
   if(s==='pol')renderPol();
-  if(s==='msg')switchDmTab('chats');
+  if(s==='msg'&&authToken&&me)switchDmTab('chats');
   if(s==='ai')render();
 }
 Array.prototype.forEach.call(document.querySelectorAll('button[data-s]'),function(b){
-  b.onclick=function(){go(b.getAttribute('data-s'));};
+  b.onclick=function(){go(b.getAttribute('data-s'), false);};
 });
 
 /* Direct Messenger & Admin Stats */
@@ -1166,12 +1191,19 @@ function loadPosts(){
   .then(function(r){if(!r.ok) throw new Error('bad');return r.json();})
   .then(function(x){
     all=x;try{localStorage.setItem('posts_cache',JSON.stringify(x));}catch(e){}
-    $('offline').style.display='none';show(all);prefetchImages(x);
-    if($('pol').style.display==='flex')renderPol();
+    $('offline').style.display='none';
+    if(currentSec==='home')show(all);
+    if(currentSec==='pol'||$('pol').style.display==='flex')renderPol();
+    prefetchImages(x);
   }).catch(function(){
     var saved=null;try{saved=JSON.parse(localStorage.getItem('posts_cache')||'null');}catch(e){}
-    if(saved&&saved.length){all=saved;show(all);$('offline').style.display='block';if($('pol').style.display==='flex')renderPol();}
-    else{$('list').innerHTML='<div class="card">انټرنیټ نشته. لومړی یو ځل د انټرنیټ سره اپ خلاص کړئ.</div>';}
+    if(saved&&saved.length){
+      all=saved;
+      if(currentSec==='home')show(all);
+      $('offline').style.display='block';
+      if(currentSec==='pol'||$('pol').style.display==='flex')renderPol();
+    }
+    else if(currentSec==='home'){$('list').innerHTML='<div class="card">انټرنیټ نشته. لومړی یو ځل د انټرنیټ سره اپ خلاص کړئ.</div>';}
   });
 }
 loadPosts();
