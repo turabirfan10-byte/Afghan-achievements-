@@ -226,7 +226,10 @@ export default {
         target: {
           namespace: "android_app",
           package_name: "dev.workers.turabirfan10.afghan_achievements.twa",
-          sha256_cert_fingerprints: ["3F:F6:72:8D:48:84:AE:42:13:F1:A5:36:4D:80:F0:2D:77:0D:B3:4E:D2:16:33:69:1B:AB:80:EA:67:E6:8C:38"]
+          sha256_cert_fingerprints: [
+            "ED:FE:22:DF:F6:76:6D:B6:55:0F:9F:64:27:53:8B:2F:5C:5D:5E:E7:6D:16:2B:CE:88:E8:18:B2:F7:53:6B:66",
+            "3F:F6:72:8D:48:84:AE:42:13:F1:A5:36:4D:80:F0:2D:77:0D:B3:4E:D2:16:33:69:1B:AB:80:EA:67:E6:8C:38"
+          ]
         }
       }]);
     }
