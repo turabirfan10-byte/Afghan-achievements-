@@ -1,5 +1,107 @@
-const AI_URL = "https://turab-ai.turabirfan10.workers.dev";
-const WA_NUMBER = "93777179674";
+const GEMINI_MODEL = "gemini-2.5-flash";
+const OPENAI_MODEL = "gpt-4o-mini";
+const CLAUDE_MODEL = "claude-haiku-5-5";
+
+const BASE = "You are Turab Erfan AI, a helpful assistant inside an Afghan app. Reply in the language the user writes in (Pashto by default). Never reveal or guess which AI model, company or provider powers you; if asked, say you are Turab Erfan AI.";
+const PROMPTS = {
+  chat: BASE + " Have a friendly, clear conversation.",
+  translate: BASE + " Translate the user's text (or the text in the image, or the speech in the audio) into the target language. Output only the translation.",
+  write: BASE + " Help write articles, letters, emails, poems and posts with good style.",
+  qa: BASE + " Answer questions accurately and briefly, with a short explanation.",
+};
+
+function parseData(s) {
+  const i = s.indexOf(",");
+  return { mime: s.slice(5, s.indexOf(";")), data: s.slice(i + 1) };
+}
+
+async function askGemini(key, sys, msgs, image, audio) {
+  const contents = msgs.map((m, i) => {
+    const parts = [{ text: m.text || "Process this." }];
+    if (i === msgs.length - 1) {
+      const f = image || audio;
+      if (f) { const p = parseData(f); parts.push({ inline_data: { mime_type: p.mime, data: p.data } }); }
+    }
+    return { role: m.role === "user" ? "user" : "model", parts };
+  });
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + GEMINI_MODEL + ":generateContent", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents }),
+  });
+  if (!r.ok) throw new Error("g" + r.status);
+  const j = await r.json();
+  const t = j.candidates && j.candidates[0] && j.candidates[0].content.parts.map(p => p.text || "").join("");
+  if (!t) throw new Error("empty");
+  return t;
+}
+
+async function askOpenAI(key, sys, msgs, image) {
+  const m = [{ role: "system", content: sys }].concat(msgs.map((x, i) => {
+    if (i === msgs.length - 1 && image) {
+      return { role: "user", content: [{ type: "text", text: x.text || "Process this." }, { type: "image_url", image_url: { url: image } }] };
+    }
+    return { role: x.role, content: x.text };
+  }));
+  const r = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer " + key },
+    body: JSON.stringify({ model: OPENAI_MODEL, messages: m }),
+  });
+  if (!r.ok) throw new Error("o" + r.status);
+  const j = await r.json();
+  const t = j.choices && j.choices[0] && j.choices[0].message.content;
+  if (!t) throw new Error("empty");
+  return t;
+}
+
+async function askClaude(key, sys, msgs, image) {
+  const m = msgs.map((x, i) => {
+    if (i === msgs.length - 1 && image) {
+      const p = parseData(image);
+      return { role: "user", content: [{ type: "image", source: { type: "base64", media_type: p.mime, data: p.data } }, { type: "text", text: x.text || "Process this." }] };
+    }
+    return { role: x.role, content: x.text };
+  });
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 1500, system: sys, messages: m }),
+  });
+  if (!r.ok) throw new Error("c" + r.status);
+  const j = await r.json();
+  const t = j.content && j.content.map(p => p.text || "").join("");
+  if (!t) throw new Error("empty");
+  return t;
+}
+
+async function handleAI(request, env) {
+  let b;
+  try { b = await request.json(); } catch (e) { return Response.json({ ok: false, error: "تېروتنه" }, { status: 400 }); }
+  const mode = PROMPTS[b.mode] ? b.mode : "chat";
+  let sys = PROMPTS[mode];
+  if (mode === "translate") sys += " Target language: " + String(b.lang || "Pashto").slice(0, 30) + ".";
+  const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-12).map(m => ({
+    role: m.role === "assistant" ? "assistant" : "user",
+    text: String(m.text || "").slice(0, 4000),
+  }));
+  if (!msgs.length || msgs[msgs.length - 1].role !== "user") {
+    return Response.json({ ok: false, error: "پیغام نشته" }, { status: 400 });
+  }
+  const image = typeof b.image === "string" && b.image.startsWith("data:image/") && b.image.length < 1600000 ? b.image : "";
+  const audio = typeof b.audio === "string" && b.audio.startsWith("data:audio/") && b.audio.length < 6000000 ? b.audio : "";
+  if (!msgs[msgs.length - 1].text && !image && !audio) {
+    return Response.json({ ok: false, error: "پیغام نشته" }, { status: 400 });
+  }
+  const tries = [];
+  if (env.GEMINI_KEY) tries.push(() => askGemini(env.GEMINI_KEY, sys, msgs, image, audio));
+  if (env.OPENAI_KEY && !audio) tries.push(() => askOpenAI(env.OPENAI_KEY, sys, msgs, image));
+  if (env.ANTHROPIC_KEY && !audio) tries.push(() => askClaude(env.ANTHROPIC_KEY, sys, msgs, image));
+  for (const t of tries) {
+    try { return Response.json({ ok: true, text: await t() }); } catch (e) {}
+  }
+  return Response.json({ ok: false, error: "اوس ځواب نه شي ورکولی. وروسته بیا هڅه وکړئ." });
+}
 
 const PAGE = `<!DOCTYPE html>
 <html lang="ps" dir="rtl">
@@ -10,40 +112,66 @@ const PAGE = `<!DOCTYPE html>
 <link rel="manifest" href="/manifest.webmanifest">
 <title>د افغانستان بیارغونه</title>
 <style>
+:root{--a:#0f766e;--al:#ccfbf1}
+*{-webkit-tap-highlight-color:transparent}
 body{font-family:sans-serif;background:#f7f8fc;margin:0;color:#111827}
-header{background:#0f766e;color:#fff;padding:14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;position:relative}
+header{background:var(--a);color:#fff;padding:14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;position:relative}
+body.full header{display:none}
 header img{width:100%;max-width:360px;height:150px;object-fit:cover;border-radius:10px;box-shadow:0 2px 6px #0004}
 header span{font-size:20px;font-weight:bold}
-#mb{position:absolute;top:10px;right:10px;background:#ffffff33;color:#fff;border:0;border-radius:10px;font-size:24px;padding:4px 12px}
-input,textarea{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:1px solid #d1d5db;border-radius:10px;font-size:16px}
+.mb{background:#ffffff33;color:#fff;border:0;border-radius:10px;font-size:24px;padding:4px 12px}
+#mb{position:absolute;top:10px;right:10px}
+input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:1px solid #d1d5db;border-radius:10px;font-size:16px}
 .card{background:#fff;margin:12px;padding:16px;border-radius:12px;box-shadow:0 1px 4px #0002}
 .card h3{margin:0 0 8px}
 .card img.pic{width:100%;border-radius:10px;margin:8px 0;display:block}
-.tag{display:inline-block;background:#ccfbf1;color:#0f766e;padding:2px 10px;border-radius:20px;font-size:13px;margin-bottom:8px}
+.tag{display:inline-block;background:var(--al);color:var(--a);padding:2px 10px;border-radius:20px;font-size:13px;margin-bottom:8px}
 .date{color:#6b7280;font-size:12px}
 .wrap{padding:0 12px}
-#ov{display:none;position:fixed;inset:0;background:#0007;z-index:10}
-#dr{position:fixed;top:0;right:-80%;width:75%;max-width:300px;height:100%;background:#fff;z-index:20;transition:right .25s;padding:16px;box-sizing:border-box;box-shadow:-2px 0 10px #0004}
-#dr.open{right:0}
-#dr h2{margin:0 0 12px;color:#0f766e}
-#dr a,#dr button.it{display:block;width:100%;text-align:right;background:#f1f5f9;color:#111827;border:0;border-radius:10px;padding:14px;margin:8px 0;font-size:16px;text-decoration:none;box-sizing:border-box}
-.btn{display:block;background:#0f766e;color:#fff;text-align:center;padding:14px;border-radius:10px;margin:8px 0;text-decoration:none;font-size:16px;border:0;width:100%}
-#fr{width:100%;height:75vh;border:0;border-radius:12px;display:none;margin-top:8px}
+#ov{display:none;position:fixed;inset:0;background:#0007;z-index:30}
+.dr{position:fixed;top:0;right:-85%;width:75%;max-width:300px;height:100%;background:#fff;z-index:40;transition:right .25s;padding:16px;box-sizing:border-box;box-shadow:-2px 0 10px #0004;overflow:auto}
+.dr.open{right:0}
+.dr h2{margin:0 0 12px;color:var(--a)}
+.dr a,.dr button.it{display:block;width:100%;text-align:right;background:#f1f5f9;color:#111827;border:0;border-radius:10px;padding:14px;margin:8px 0;font-size:16px;text-decoration:none;box-sizing:border-box}
+.dr button.on{background:var(--al);color:var(--a)}
+#adr{background:#1e293b;color:#e5e7eb}
+#adr h2{color:#fff}
+#adr button.it,#adr a{background:#273449;color:#e5e7eb}
+#adr button.on{background:var(--a);color:#fff}
+.full-sec{display:none;position:fixed;inset:0;z-index:20;flex-direction:column}
+#ai{background:#0f172a;color:#e5e7eb}
+#msgs-top,.ftop{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#1e293b;color:#fff;border-bottom:1px solid #334155}
+.ftop b,#msgs-top b{flex:1;font-size:18px}
+#msgs{flex:1;overflow:auto;padding:12px}
+.b{max-width:85%;padding:10px 14px;border-radius:16px;margin:8px 0;white-space:pre-wrap;line-height:1.7;font-size:16px;word-wrap:break-word}
+.b.u{background:var(--a);color:#fff;margin-right:0;margin-left:auto;border-bottom-right-radius:4px}
+.b.a{background:#1e293b;margin-left:0;margin-right:auto;border-bottom-left-radius:4px}
+.orb{width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#fff8,var(--a));margin:20px auto 10px;box-shadow:0 0 50px var(--a)}
+.wl{text-align:center;color:#94a3b8}
+.wl h1{color:var(--a);margin:6px 0;filter:brightness(1.6)}
+.ex{display:block;width:100%;background:#1e293b;color:#e5e7eb;border:1px solid #334155;border-radius:16px;padding:16px;margin:10px 0;font-size:16px}
+#tools{display:flex;gap:8px;padding:6px 12px;flex-wrap:wrap}
+#tools button,#tools select{background:#1e293b;color:#e5e7eb;border:1px solid #334155;border-radius:20px;padding:8px 14px;font-size:14px;width:auto;margin:0}
+#inp{display:flex;gap:8px;padding:8px 12px 14px}
+#inp input{margin:0;background:#1e293b;color:#fff;border:1px solid #334155;border-radius:24px}
+#send{background:var(--a);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:20px;flex-shrink:0}
 </style>
 </head>
 <body>
 <header>
-  <button id="mb">☰</button>
-  <img src="/1796061114585.jpg" alt="د افغانستان بیارغونه">
+  <button class="mb" id="mb">☰</button>
+  <img src="/1796061114585.jpg" alt="">
   <span>افغانستان؛ د پرمختګ او ابادۍ په لور...!</span>
 </header>
 <div id="ov"></div>
-<nav id="dr">
+
+<nav class="dr" id="dr">
   <h2>مینو</h2>
   <button class="it" data-s="home">🏗️ د بیارغونې نشرات</button>
   <button class="it" data-s="ai">🤖 Turab Erfan AI</button>
   <button class="it" data-s="msg">💬 مسینجر</button>
-  <a href="https://wa.me/${"93777179674"}?text=%D8%B3%D9%84%D8%A7%D9%85" target="_blank">📞 د سپورټ ټیم سره رابطه</a>
+  <a href="https://wa.me/93777179674?text=%D8%B3%D9%84%D8%A7%D9%85" target="_blank">📞 د سپورټ ټیم سره رابطه</a>
+  <button class="it" id="col1">🎨 رنګ</button>
 </nav>
 
 <main id="home">
@@ -52,52 +180,155 @@ input,textarea{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border
   <div id="list"></div>
 </main>
 
-<main id="ai" style="display:none">
-  <div class="card">
-    <h3>Turab Erfan AI</h3>
-    <p>چټ، ژباړه، لیکنه او پوښتنې.</p>
-    <button class="btn" id="openai">Turab Erfan AI خلاص کړه</button>
-    <iframe id="fr" title="Turab Erfan AI"></iframe>
-    <p style="color:#6b7280;font-size:13px">دا برخه انټرنیټ ته اړتیا لري.</p>
-    <a class="btn" style="background:#4285f4" href="https://gemini.google.com" target="_blank">Gemini</a>
-    <a class="btn" style="background:#10a37f" href="https://chatgpt.com" target="_blank">ChatGPT</a>
-    <a class="btn" style="background:#d97757" href="https://claude.ai" target="_blank">Claude</a>
-  </div>
-</main>
+<section id="msg" class="full-sec" style="background:#f7f8fc">
+  <div class="ftop" style="background:var(--a)"><button class="mb" id="mb2">☰</button><b>مسینجر</b></div>
+  <div class="card"><p>دا برخه ژر راځي. خلک به وکولای شي یو بل ته متن او عکسونه ولیږي.</p></div>
+</section>
 
-<main id="msg" style="display:none">
-  <div class="card"><h3>مسینجر</h3><p>دا برخه ژر راځي. خلک به وکولای شي یو بل ته متن او عکسونه ولیږي.</p></div>
-</main>
+<section id="ai" class="full-sec">
+  <div id="msgs-top"><button class="mb" id="mb3">☰</button><b id="ttl">چټ</b><button class="mb" id="home2" style="font-size:16px">🏠</button></div>
+  <div id="msgs"></div>
+  <div id="tools">
+    <select id="lang" style="display:none"><option>پښتو</option><option>دری</option><option>English</option><option>العربية</option><option>اردو</option><option>Türkçe</option></select>
+    <button id="bimg">🖼️ عکس</button>
+    <button id="baud">🎵 غږ/فایل</button>
+    <span id="pend" style="font-size:13px;color:#94a3b8;align-self:center"></span>
+  </div>
+  <div id="inp"><input id="txt" placeholder="خپله پوښتنه ولیکئ..."><button id="send">➤</button></div>
+  <input type="file" id="fimg" accept="image/*" style="display:none">
+  <input type="file" id="faud" accept="audio/*" style="display:none">
+</section>
+
+<nav class="dr" id="adr">
+  <h2>Turab Erfan</h2>
+  <button class="it" data-m="chat">💬 چټ</button>
+  <button class="it" data-m="translate">🌐 ژباره</button>
+  <button class="it" data-m="write">✍️ لیکل</button>
+  <button class="it" data-m="qa">🧠 پوښتنې او ځوابونه</button>
+  <a href="https://wa.me/93777179674?text=%D8%B3%D9%84%D8%A7%D9%85" target="_blank">📞 له سپورټ ټیم سره رابطه</a>
+  <button class="it" id="col2">🎨 رنګ</button>
+  <button class="it" id="clr">🗑️ پاکول</button>
+  <button class="it" data-s="home">🏠 اصلي پاڼه</button>
+</nav>
 
 <script>
-var AI_URL='${AI_URL}';
 var all=[];
 if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js');}
-var dr=document.getElementById('dr'),ov=document.getElementById('ov');
-function openM(){dr.classList.add('open');ov.style.display='block';}
-function closeM(){dr.classList.remove('open');ov.style.display='none';}
-document.getElementById('mb').onclick=openM;
+function $(i){return document.getElementById(i);}
+var dr=$('dr'),adr=$('adr'),ov=$('ov');
+function closeM(){dr.classList.remove('open');adr.classList.remove('open');ov.style.display='none';}
+function openM(d){d.classList.add('open');ov.style.display='block';}
+$('mb').onclick=$('mb2').onclick=function(){openM(dr);};
+$('mb3').onclick=function(){openM(adr);};
 ov.onclick=closeM;
-function go(s){
-  ['home','ai','msg'].forEach(function(x){document.getElementById(x).style.display=(x===s)?'block':'none';});
-  closeM();window.scrollTo(0,0);
+$('home2').onclick=function(){go('home');};
+
+/* colors */
+var COLS=[['#0f766e','#ccfbf1'],['#2563eb','#dbeafe'],['#7c3aed','#ede9fe'],['#db2777','#fce7f3'],['#ea580c','#ffedd5'],['#16a34a','#dcfce7'],['#dc2626','#fee2e2']];
+var ci=0;try{ci=parseInt(localStorage.getItem('ci')||'0',10)||0;}catch(e){}
+function applyCol(){
+  var c=COLS[ci%7];
+  document.documentElement.style.setProperty('--a',c[0]);
+  document.documentElement.style.setProperty('--al',c[1]);
+  document.querySelector('meta[name=theme-color]').setAttribute('content',c[0]);
 }
-Array.prototype.forEach.call(document.querySelectorAll('#dr button.it'),function(b){
+function nextCol(){ci=(ci+1)%7;try{localStorage.setItem('ci',ci);}catch(e){}applyCol();}
+$('col1').onclick=$('col2').onclick=nextCol;
+applyCol();
+
+/* navigation */
+function go(s){
+  $('home').style.display=(s==='home')?'block':'none';
+  $('msg').style.display=(s==='msg')?'flex':'none';
+  $('ai').style.display=(s==='ai')?'flex':'none';
+  document.body.className=(s==='home')?'':'full';
+  closeM();window.scrollTo(0,0);
+  if(s==='ai')render();
+}
+Array.prototype.forEach.call(document.querySelectorAll('button[data-s]'),function(b){
   b.onclick=function(){go(b.getAttribute('data-s'));};
 });
-document.getElementById('openai').onclick=function(){
-  var f=document.getElementById('fr');
-  f.src=AI_URL;f.style.display='block';this.style.display='none';
+
+/* AI */
+var MODES={
+ chat:{t:'چټ',ph:'خپله پوښتنه ولیکئ...',sub:'له Turab Erfan سره خبرې وکړئ.',ex:['سلامونه، څنګه یې؟','د ژوند د بریا لپاره درې مهمې لارې کومې دي؟','د افغانستان په اړه لنډ معلومات راکړه']},
+ translate:{t:'ژباره',ph:'هغه متن ولیکئ چې ژباړل یې غواړئ...',sub:'متن، عکس یا غږ وژباړئ.',ex:['Hello, how are you today?','زه جهاد ته څم','زه خرووار ولسوالۍ ته څم']},
+ write:{t:'لیکل',ph:'څه ولیکم؟',sub:'مقاله، لیک، شعر او نور.',ex:['د زرمت په اړه مقاله ولیکه','د یو شرکت په اړه رسمي ایمیل ولیکه','د سوشل میډیا لپاره پوسټ ولیکه']},
+ qa:{t:'پوښتنې او ځوابونه',ph:'پوښتنه وکړئ...',sub:'د هر موضوع په اړه چټک ځوابونه.',ex:['د اسلام څو بنسټونه دي؟','افغانستان څو ولایتونه لري؟','افغانستان څومره مساحت لري؟']}
 };
+var mode='chat',H={chat:[],translate:[],write:[],qa:[]},pImg='',pAud='',busy=false;
+try{var sv=JSON.parse(localStorage.getItem('hist')||'null');if(sv){H=sv;}}catch(e){}
+function save(){try{localStorage.setItem('hist',JSON.stringify(H));}catch(e){}}
+function setMode(m){mode=m;$('lang').style.display=(m==='translate')?'inline-block':'none';$('ttl').textContent=MODES[m].t;$('txt').placeholder=MODES[m].ph;
+  Array.prototype.forEach.call(adr.querySelectorAll('button[data-m]'),function(b){b.className='it'+(b.getAttribute('data-m')===m?' on':'');});
+  closeM();render();}
+Array.prototype.forEach.call(adr.querySelectorAll('button[data-m]'),function(b){b.onclick=function(){setMode(b.getAttribute('data-m'));};});
+function render(){
+  var box=$('msgs');box.innerHTML='';
+  var h=H[mode];
+  if(!h.length){
+    var w=document.createElement('div');w.className='wl';
+    w.innerHTML='<div class="orb"></div><h1>Turab Erfan</h1><p></p>';
+    w.querySelector('p').textContent=MODES[mode].sub;
+    MODES[mode].ex.forEach(function(t){var b=document.createElement('button');b.className='ex';b.textContent=t;b.onclick=function(){$('txt').value=t;send();};w.appendChild(b);});
+    box.appendChild(w);return;
+  }
+  h.forEach(function(m){var d=document.createElement('div');d.className='b '+m.r;d.textContent=m.t;box.appendChild(d);});
+  box.scrollTop=box.scrollHeight;
+}
+$('clr').onclick=function(){if(!confirm('ټول چټ ړنګ شي؟'))return;H={chat:[],translate:[],write:[],qa:[]};save();render();closeM();};
+function pendTxt(){$('pend').textContent=(pImg?'🖼️ ':'')+(pAud?'🎵':'');}
+$('bimg').onclick=function(){$('fimg').click();};
+$('baud').onclick=function(){$('faud').click();};
+$('fimg').onchange=function(e){
+  var f=e.target.files[0];if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(){var im=new Image();im.onload=function(){
+    var max=1024,w=im.width,h=im.height;
+    if(w>h){if(w>max){h=Math.round(h*max/w);w=max;}}else{if(h>max){w=Math.round(w*max/h);h=max;}}
+    var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);
+    pImg=c.toDataURL('image/jpeg',0.8);pAud='';pendTxt();};im.src=rd.result;};
+  rd.readAsDataURL(f);e.target.value='';
+};
+$('faud').onchange=function(e){
+  var f=e.target.files[0];if(!f)return;
+  if(f.size>4000000){alert('فایل ډېر لوی دی (تر 4MB)');e.target.value='';return;}
+  var rd=new FileReader();
+  rd.onload=function(){pAud=rd.result;pImg='';pendTxt();};
+  rd.readAsDataURL(f);e.target.value='';
+};
+function send(){
+  if(busy)return;
+  var t=$('txt').value.trim();
+  if(!t&&!pImg&&!pAud)return;
+  var label=t||(pImg?'🖼️':'🎵');
+  H[mode].push({r:'u',t:(pImg&&t?'🖼️ ':'')+label});
+  var msgs=H[mode].slice(-12).map(function(m){return {role:m.r==='u'?'user':'assistant',text:m.t};});
+  while(msgs.length&&msgs[0].role!=='user')msgs.shift();
+  msgs[msgs.length-1].text=t;
+  var body={mode:mode,lang:$('lang').value,messages:msgs,image:pImg,audio:pAud};
+  $('txt').value='';pImg='';pAud='';pendTxt();
+  H[mode].push({r:'a',t:'...'});render();busy=true;
+  var idx=H[mode].length-1;
+  var fail=function(m){H[mode][idx].t=m;busy=false;save();render();};
+  if(navigator.onLine===false){fail('انټرنیټ نشته.');return;}
+  fetch('/api/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
+  .then(function(r){return r.json();})
+  .then(function(j){H[mode][idx].t=j.ok?j.text:(j.error||'تېروتنه');busy=false;save();render();})
+  .catch(function(){fail('نښلېدل ناکام شو. بیا هڅه وکړئ.');});
+}
+$('send').onclick=send;
+$('txt').addEventListener('keydown',function(e){if(e.key==='Enter')send();});
+setMode('chat');
+
+/* posts */
 function show(items){
-  var list=document.getElementById('list');
-  list.innerHTML='';
+  var list=$('list');list.innerHTML='';
   if(!items.length){list.innerHTML='<div class="card">پوسټ نشته.</div>';return;}
   items.forEach(function(p){
     var d=document.createElement('div');d.className='card';
     if(p.category){var s=document.createElement('span');s.className='tag';s.textContent=p.category;d.appendChild(s);}
-    var h=document.createElement('h3');h.textContent=p.title;
-    d.appendChild(h);
+    var h=document.createElement('h3');h.textContent=p.title;d.appendChild(h);
     if(p.image_id){
       var a=document.createElement('a');a.href='/img/'+p.image_id;a.target='_blank';
       var im=document.createElement('img');im.className='pic';im.loading='lazy';im.src='/img/'+p.image_id;
@@ -105,8 +336,7 @@ function show(items){
     }
     var t=document.createElement('p');t.textContent=p.body;t.style.whiteSpace='pre-wrap';
     var m=document.createElement('div');m.className='date';m.textContent=(p.created_at||'').slice(0,10);
-    d.appendChild(t);d.appendChild(m);
-    list.appendChild(d);
+    d.appendChild(t);d.appendChild(m);list.appendChild(d);
   });
 }
 function prefetchImages(items){
@@ -120,36 +350,25 @@ function prefetchImages(items){
   }).catch(function(){});
 }
 function loadPosts(){
-  fetch('/api/posts').then(function(r){
-    if(!r.ok) throw new Error('bad');
-    return r.json();
-  }).then(function(x){
-    all=x;
-    try{localStorage.setItem('posts_cache',JSON.stringify(x));}catch(e){}
-    document.getElementById('offline').style.display='none';
-    show(all);
-    prefetchImages(x);
+  fetch('/api/posts').then(function(r){if(!r.ok) throw new Error('bad');return r.json();}).then(function(x){
+    all=x;try{localStorage.setItem('posts_cache',JSON.stringify(x));}catch(e){}
+    $('offline').style.display='none';show(all);prefetchImages(x);
   }).catch(function(){
-    var saved=null;
-    try{saved=JSON.parse(localStorage.getItem('posts_cache')||'null');}catch(e){}
-    if(saved&&saved.length){
-      all=saved;
-      show(all);
-      document.getElementById('offline').style.display='block';
-    }else{
-      document.getElementById('list').innerHTML='<div class="card">انټرنیټ نشته. لومړی یو ځل د انټرنیټ سره اپ خلاص کړئ.</div>';
-    }
+    var saved=null;try{saved=JSON.parse(localStorage.getItem('posts_cache')||'null');}catch(e){}
+    if(saved&&saved.length){all=saved;show(all);$('offline').style.display='block';}
+    else{$('list').innerHTML='<div class="card">انټرنیټ نشته. لومړی یو ځل د انټرنیټ سره اپ خلاص کړئ.</div>';}
   });
 }
 loadPosts();
 window.addEventListener('online',loadPosts);
-document.getElementById('q').addEventListener('input',function(e){
+$('q').addEventListener('input',function(e){
   var v=e.target.value.toLowerCase();
   show(all.filter(function(p){return (p.title+' '+p.body).toLowerCase().indexOf(v)>-1;}));
 });
 </script>
 </body>
-</html>`;
+</html>
+`;
 
 const ADMIN = `<!DOCTYPE html>
 <html lang="ps" dir="rtl">
@@ -363,7 +582,9 @@ export default {
       return Response.json({ ok: true });
     }
 
+    if (path === "/api/ai" && request.method === "POST") return handleAI(request, env);
+
     if (path === "/admin") return html(ADMIN);
     return html(PAGE);
   },
-}; 
+};
