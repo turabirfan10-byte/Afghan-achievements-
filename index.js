@@ -5,6 +5,13 @@ const ADMIN_PHONES = [
   "0093790634063"
 ];
 
+const ADMIN_EMAILS = [
+  "turabirfan10@gmail.com",
+  "turabirfan3@gmail.com",
+  "turabirfan5@gmail.com",
+  "turabirfan9@gmail.com"
+];
+
 const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"];
 const OPENAI_MODEL = "gpt-4o-mini";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -129,7 +136,10 @@ function isAdminUser(u) {
   const ph = normalizePhone(u.phone || "");
   if (!ph) return false;
   const adminNorm = ADMIN_PHONES.map(p => normalizePhone(p));
-  return !!u.google_sub && adminNorm.includes(ph);
+  if (!u.google_sub) return false;
+  const em = String(u.email || "").trim().toLowerCase();
+  if (!em) return false;
+  return adminNorm.includes(ph) && ADMIN_EMAILS.map(e => e.toLowerCase()).includes(em);
 }
 
 /* جدولونه یوازې یو ځل (د هر worker instance لپاره) جوړیږي */
@@ -197,6 +207,21 @@ async function ensureTables(db) {
       await db.prepare("ALTER TABLE dm_messages ADD COLUMN image_data TEXT").run();
     }
   } catch (e) {}
+}
+
+async function insertAuthUser(db, phone, name, token, now) {
+  const info = await db.prepare("PRAGMA table_info(auth_users)").all();
+  const vals = { phone: phone, display_name: name, session_token: token, created_at: now };
+  for (const c of (info.results || [])) {
+    if (c.name in vals || c.pk) continue;
+    if (c.notnull && c.dflt_value === null) {
+      vals[c.name] = (c.name === "email") ? (phone + "@phone.local") : "";
+    }
+  }
+  const names = Object.keys(vals);
+  return await db.prepare(
+    "INSERT INTO auth_users (" + names.join(", ") + ") VALUES (" + names.map(() => "?").join(", ") + ")"
+  ).bind(...names.map(n => vals[n])).run();
 }
 
 async function verifyGoogle(credential, env) {
@@ -1216,9 +1241,7 @@ async function handle(request, env) {
     if (!u) {
       needsName = true;
       const defName = phone.slice(-6) || "کاروونکی";
-      const ins = await env.DB.prepare(
-        "INSERT INTO auth_users (phone, display_name, session_token, created_at) VALUES (?, ?, ?, ?)"
-      ).bind(phone, defName, token, now).run();
+      const ins = await insertAuthUser(env.DB, phone, defName, token, now);
       u = { id: ins.meta.last_row_id, phone, display_name: defName };
     } else {
       await env.DB.prepare("UPDATE auth_users SET session_token = ? WHERE id = ?")
@@ -1273,7 +1296,7 @@ async function handle(request, env) {
     const ex = await env.DB.prepare("SELECT id FROM auth_users WHERE google_sub = ? AND id != ?").bind(g.sub, u.id).first();
     if (ex) return jsonRes({ ok: false, error: "دا جیمیل مخکې بل حساب ته تړل شوی" }, 409);
     await env.DB.prepare("UPDATE auth_users SET google_sub = ?, email = ? WHERE id = ?").bind(g.sub, g.email, u.id).run();
-    return jsonRes({ ok: true, has_google: true, is_admin: isAdminUser({ phone: u.phone, google_sub: g.sub }) });
+    return jsonRes({ ok: true, has_google: true, is_admin: isAdminUser({ phone: u.phone, google_sub: g.sub, email: g.email }) });
   }
 
   /* 2. Session & Profile */
