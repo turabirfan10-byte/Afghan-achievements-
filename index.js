@@ -117,12 +117,17 @@ async function handleAI(request, env) {
   return Response.json({ ok: false, error: "اوس ځواب نه شي ورکولی. وروسته بیا هڅه وکړئ." });
 }
 
+function normalizePhone(raw) {
+  return String(raw || "").replace(/[^\d+]/g, "").trim();
+}
+
 async function ensureTables(db) {
   await db.batch([
     db.prepare(`
       CREATE TABLE IF NOT EXISTS auth_users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        email TEXT UNIQUE NOT NULL,
+        email TEXT UNIQUE,
+        phone TEXT UNIQUE,
         display_name TEXT NOT NULL,
         session_token TEXT,
         created_at TEXT
@@ -138,6 +143,12 @@ async function ensureTables(db) {
       )
     `)
   ]);
+  try {
+    await db.prepare("ALTER TABLE auth_users ADD COLUMN phone TEXT").run();
+  } catch (e) {}
+  try {
+    await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_auth_users_phone ON auth_users(phone)").run();
+  } catch (e) {}
 }
 
 async function getAuthUser(request, db) {
@@ -240,19 +251,19 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 </head>
 <body>
 
-<!-- Direct Gmail Login & Name Gate -->
+<!-- Direct Phone Login & Name Gate (No OTP) -->
 <div id="authGate">
-  <div id="stepEmail" class="gate-box">
+  <div id="stepPhone" class="gate-box">
     <h2>د افغانستان بیارغونه</h2>
-    <p>د ننوتلو لپاره خپل جیمیل ولیکئ ترڅو حساب مو جوړ یا پرانیستل شي.</p>
-    <input id="gateEmailInput" type="email" placeholder="example@gmail.com" dir="ltr" onkeydown="if(event.key==='Enter') loginWithGmail()">
-    <button id="btnLoginEmail" class="btn-p" style="width:100%;margin-top:10px;" onclick="loginWithGmail()">په جیمیل ننوځئ</button>
+    <p>د ننوتلو لپاره خپل د تلیفون نمبر ولیکئ؛ پرته له کوم کوډ به سمدلاسه داخل شئ.</p>
+    <input id="gatePhoneInput" type="tel" placeholder="+93770000000" dir="ltr" onkeydown="if(event.key==='Enter') loginWithPhone()">
+    <button id="btnLoginPhone" class="btn-p" style="width:100%;margin-top:10px;" onclick="loginWithPhone()">په نمبر ننوځئ</button>
     <div id="gateErr" style="color:#f87171;font-size:13px;margin-top:12px;"></div>
   </div>
 
   <div id="stepName" class="gate-box" style="display:none;">
     <h2>خپل نوم ثبت کړئ</h2>
-    <p>نور کاروونکي به تاسو په همدې نوم او جیمیل پېژني او لټوي.</p>
+    <p>نور کاروونکي به تاسو په همدې نوم او نمبر پېژني او لټوي.</p>
     <input id="gateNameInput" placeholder="خپل بشپړ نوم ولیکئ..." onkeydown="if(event.key==='Enter') submitName()">
     <button class="btn-p" style="width:100%;margin-top:10px;" onclick="submitName()">نوم خوندي کړئ او داخل شئ</button>
     <div id="nameErr" style="color:#f87171;font-size:13px;margin-top:10px;"></div>
@@ -272,7 +283,7 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
   <button class="it on" data-s="home">🏗️ د بیارغونې نشرات</button>
   <button class="it" data-s="pol">🏛️ سیاسي پرمختګونه</button>
   <button class="it" data-s="ai">🤖 Turab Erfan AI</button>
-  <button class="it" data-s="msg">💬 مسینجر (نوم او جیمیل)</button>
+  <button class="it" data-s="msg">💬 مسینجر (نوم او نمبر)</button>
   <button class="it" onclick="openNameEditor()">✏️ نوم بدلول</button>
   <a href="https://wa.me/93777179674?text=%D8%B3%D9%84%D8%A7%D9%85" target="_blank">📞 د سپورټ ټیم سره رابطه</a>
   <button class="it" id="col1">🎨 رنګ</button>
@@ -300,7 +311,7 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 
   <div class="dm-tabs">
     <div class="dm-tab active" id="dtabChats" onclick="switchDmTab('chats')">خبرې</div>
-    <div class="dm-tab" id="dtabFind" onclick="switchDmTab('find')">د نوم او جیمیل لټون</div>
+    <div class="dm-tab" id="dtabFind" onclick="switchDmTab('find')">د نوم او نمبر لټون</div>
     <div class="dm-tab" id="dtabAdmin" style="display:none;color:#b45309;" onclick="switchDmTab('admin')">ادمین (ټول پیغامونه)</div>
   </div>
 
@@ -309,7 +320,7 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
   </div>
 
   <div id="dmFindPanel" class="dm-panel" style="display:none;">
-    <input id="dmSearchInput" placeholder="نوم یا جیمیل ولیکئ..." oninput="searchDmUsers()">
+    <input id="dmSearchInput" placeholder="نوم یا تلیفون نمبر ولیکئ..." oninput="searchDmUsers()">
     <div id="dmSearchList"></div>
   </div>
 
@@ -317,7 +328,7 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
     <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#fff;border-bottom:1px solid #e5e7eb;">
       <div>
         <strong id="dmPeerName"></strong>
-        <div id="dmPeerEmail" style="font-size:11px;color:#6b7280;"></div>
+        <div id="dmPeerContact" style="font-size:11px;color:#6b7280;" dir="ltr"></div>
       </div>
       <button class="btn-s" onclick="closeDmRoom()">شاته</button>
     </div>
@@ -388,7 +399,7 @@ function nextCol(){ci=(ci+1)%7;try{localStorage.setItem('ci',ci);}catch(e){}appl
 $('col1').onclick=$('col2').onclick=nextCol;
 applyCol();
 
-/* Direct Gmail Auth + Name Gate */
+/* Direct Phone Auth + Name Gate (No OTP) */
 var authToken = localStorage.getItem('auth_token') || '';
 var me = null;
 var dmPeer = null;
@@ -404,22 +415,23 @@ window.addEventListener('DOMContentLoaded', function() {
   }
 });
 
-async function loginWithGmail() {
-  var email = ($('gateEmailInput').value || '').trim().toLowerCase();
-  if (!email || email.indexOf('@') < 1) {
-    $('gateErr').textContent = 'مهرباني وکړئ سم جیمیل ولیکئ';
+async function loginWithPhone() {
+  var rawPhone = ($('gatePhoneInput').value || '').trim();
+  var digits = rawPhone.replace(/\D/g, '');
+  if (digits.length < 7) {
+    $('gateErr').textContent = 'مهرباني وکړئ سم د تلیفون نمبر ولیکئ';
     return;
   }
-  $('btnLoginEmail').disabled = true;
+  $('btnLoginPhone').disabled = true;
   $('gateErr').textContent = 'د ننوتلو په حال کې...';
   try {
-    var r = await fetch('/api/auth/email-login', {
+    var r = await fetch('/api/auth/phone-login', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: email })
+      body: JSON.stringify({ phone: rawPhone })
     });
     var j = await r.json();
-    $('btnLoginEmail').disabled = false;
+    $('btnLoginPhone').disabled = false;
     if (!r.ok || !j.ok) {
       $('gateErr').textContent = j.error || 'ننوتل ناکام شو';
       return;
@@ -429,14 +441,14 @@ async function loginWithGmail() {
     me = j.user;
     $('gateErr').textContent = '';
     if (j.needs_name) {
-      $('stepEmail').style.display = 'none';
+      $('stepPhone').style.display = 'none';
       $('stepName').style.display = 'block';
       $('gateNameInput').value = me.display_name || '';
     } else {
       unlockApp();
     }
   } catch (e) {
-    $('btnLoginEmail').disabled = false;
+    $('btnLoginPhone').disabled = false;
     $('gateErr').textContent = 'انټرنیټ ستونزه';
   }
 }
@@ -453,7 +465,7 @@ async function checkMe() {
 
 function openNameEditor() {
   closeM();
-  $('stepEmail').style.display = 'none';
+  $('stepPhone').style.display = 'none';
   $('stepName').style.display = 'block';
   $('gateNameInput').value = me ? me.display_name : '';
   $('authGate').style.display = 'flex';
@@ -500,7 +512,7 @@ function logoutAuth() {
   if (dmTimer) clearInterval(dmTimer);
   closeM();
   $('stepName').style.display = 'none';
-  $('stepEmail').style.display = 'block';
+  $('stepPhone').style.display = 'block';
   $('authGate').style.display = 'flex';
 }
 
@@ -552,20 +564,25 @@ function switchDmTab(t) {
   }
 }
 
+function peerSubtitle(u) {
+  return u.phone || u.email || '';
+}
+
 async function loadDmConversations() {
   var r = await fetch('/api/dm/conversations', { headers: { 'authorization': 'Bearer ' + authToken } });
   var j = await r.json();
   var box = $('dmConvList');
   var rows = j.conversations || [];
   if (!rows.length) {
-    box.innerHTML = '<div class="card">تر اوسه مو چا ته خصوصي پیغام نه دی لېږلی. د "د نوم او جیمیل لټون" ټب ووهئ.</div>';
+    box.innerHTML = '<div class="card">تر اوسه مو چا ته خصوصي پیغام نه دی لېږلی. د "د نوم او نمبر لټون" ټب ووهئ.</div>';
     return;
   }
   box.innerHTML = rows.map(function(u) {
-    return '<div class="dm-user" data-id="' + u.id + '" data-n="' + escAttr(u.display_name) + '" data-e="' + escAttr(u.email) + '" onclick="openDmFromEl(this)">' +
+    var sub = peerSubtitle(u);
+    return '<div class="dm-user" data-id="' + u.id + '" data-n="' + escAttr(u.display_name) + '" data-c="' + escAttr(sub) + '" onclick="openDmFromEl(this)">' +
       '<div style="min-width:0;">' +
         '<div style="font-weight:bold;">' + escHtml(u.display_name) + '</div>' +
-        '<div style="font-size:11px;color:#6b7280;">' + escHtml(u.email) + '</div>' +
+        '<div style="font-size:11px;color:#6b7280;" dir="ltr">' + escHtml(sub) + '</div>' +
         '<div style="font-size:13px;color:#374151;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(u.last_message || '') + '</div>' +
       '</div>' +
       '<span style="color:var(--a);font-size:13px;font-weight:bold;">چټ</span>' +
@@ -580,14 +597,15 @@ async function searchDmUsers() {
   var box = $('dmSearchList');
   var rows = j.users || [];
   if (!rows.length) {
-    box.innerHTML = '<div class="card">په دې نوم یا جیمیل کوم کاروونکی ونه موندل شو.</div>';
+    box.innerHTML = '<div class="card">په دې نوم یا نمبر کوم کاروونکی ونه موندل شو.</div>';
     return;
   }
   box.innerHTML = rows.map(function(u) {
-    return '<div class="dm-user" data-id="' + u.id + '" data-n="' + escAttr(u.display_name) + '" data-e="' + escAttr(u.email) + '" onclick="openDmFromEl(this)">' +
+    var sub = peerSubtitle(u);
+    return '<div class="dm-user" data-id="' + u.id + '" data-n="' + escAttr(u.display_name) + '" data-c="' + escAttr(sub) + '" onclick="openDmFromEl(this)">' +
       '<div style="min-width:0;">' +
         '<div style="font-weight:bold;">' + escHtml(u.display_name) + '</div>' +
-        '<div style="font-size:12px;color:#6b7280;">' + escHtml(u.email) + '</div>' +
+        '<div style="font-size:12px;color:#6b7280;" dir="ltr">' + escHtml(sub) + '</div>' +
       '</div>' +
       '<button class="btn-p">پیغام</button>' +
     '</div>';
@@ -595,17 +613,17 @@ async function searchDmUsers() {
 }
 
 function openDmFromEl(el) {
-  openDmRoom(Number(el.getAttribute('data-id')), el.getAttribute('data-n'), el.getAttribute('data-e'));
+  openDmRoom(Number(el.getAttribute('data-id')), el.getAttribute('data-n'), el.getAttribute('data-c'));
 }
 
-async function openDmRoom(id, name, email) {
-  dmPeer = { id: id, name: name, email: email };
+async function openDmRoom(id, name, contact) {
+  dmPeer = { id: id, name: name, contact: contact };
   $('dmChatsPanel').style.display = 'none';
   $('dmFindPanel').style.display = 'none';
   $('dmAdminPanel').style.display = 'none';
   $('dmRoomPanel').style.display = 'flex';
   $('dmPeerName').textContent = name;
-  $('dmPeerEmail').textContent = email;
+  $('dmPeerContact').textContent = contact;
   await loadDmMessages();
   if (dmTimer) clearInterval(dmTimer);
   dmTimer = setInterval(loadDmMessages, 4000);
@@ -656,9 +674,11 @@ async function loadAdminDms() {
     return;
   }
   box.innerHTML = rows.map(function(m) {
+    var sInfo = m.sender_phone || m.sender_email || '';
+    var rInfo = m.receiver_phone || m.receiver_email || '';
     return '<div class="adm-row">' +
       '<div style="font-weight:bold;color:var(--a);">' +
-        'له: ' + escHtml(m.sender_name) + ' (' + escHtml(m.sender_email) + ') ← ته: ' + escHtml(m.receiver_name) + ' (' + escHtml(m.receiver_email) + ')' +
+        'له: ' + escHtml(m.sender_name) + ' (' + escHtml(sInfo) + ') ← ته: ' + escHtml(m.receiver_name) + ' (' + escHtml(rInfo) + ')' +
       '</div>' +
       '<div style="margin-top:6px;font-size:15px;">' + escHtml(m.content) + '</div>' +
       '<div style="font-size:11px;color:#6b7280;margin-top:4px;">' + (m.created_at || '').slice(0, 19).replace('T', ' ') + '</div>' +
@@ -974,26 +994,29 @@ export default {
       if (assetRes.status !== 404) return assetRes;
     }
 
-    /* 1. Direct Gmail Login (No OTP / No Domain required) */
-    if (path === "/api/auth/email-login" && request.method === "POST") {
+    /* 1. Direct Phone Login (No OTP / No Domain required) */
+    if (path === "/api/auth/phone-login" && request.method === "POST") {
       if (!env.DB) return jsonRes({ ok: false, error: "DB نه دی وصل" }, 500);
       let b;
       try { b = await request.json(); } catch (e) { return jsonRes({ ok: false, error: "تېروتنه" }, 400); }
-      const email = String(b.email || "").toLowerCase().trim();
-      if (!email || !email.includes("@")) return jsonRes({ ok: false, error: "سم جیمیل ولیکئ" }, 400);
+      const phone = normalizePhone(b.phone);
+      const digits = phone.replace(/\D/g, "");
+      if (!phone || digits.length < 7) {
+        return jsonRes({ ok: false, error: "مهرباني وکړئ سم د تلیفون نمبر ولیکئ" }, 400);
+      }
 
       const token = crypto.randomUUID() + "-" + crypto.randomUUID();
       const now = new Date().toISOString();
-      let u = await env.DB.prepare("SELECT * FROM auth_users WHERE email = ?").bind(email).first();
+      let u = await env.DB.prepare("SELECT * FROM auth_users WHERE phone = ?").bind(phone).first();
       let needsName = false;
 
       if (!u) {
         needsName = true;
-        const defName = email.split("@")[0];
+        const defName = digits.slice(-6) || "کاروونکی";
         const ins = await env.DB.prepare(
-          "INSERT INTO auth_users (email, display_name, session_token, created_at) VALUES (?, ?, ?, ?)"
-        ).bind(email, defName, token, now).run();
-        u = { id: ins.meta.last_row_id, email, display_name: defName };
+          "INSERT INTO auth_users (email, phone, display_name, session_token, created_at) VALUES (NULL, ?, ?, ?, ?)"
+        ).bind(phone, defName, token, now).run();
+        u = { id: ins.meta.last_row_id, phone, display_name: defName };
       } else {
         await env.DB.prepare("UPDATE auth_users SET session_token = ? WHERE id = ?")
           .bind(token, u.id).run();
@@ -1005,9 +1028,10 @@ export default {
         needs_name: needsName,
         user: {
           id: u.id,
-          email: u.email,
+          phone: u.phone,
+          email: u.email || "",
           display_name: u.display_name,
-          is_admin: ADMIN_EMAILS.includes(email)
+          is_admin: ADMIN_EMAILS.includes(String(u.email || "").toLowerCase())
         }
       });
     }
@@ -1020,7 +1044,8 @@ export default {
         ok: true,
         user: {
           id: u.id,
-          email: u.email,
+          phone: u.phone || "",
+          email: u.email || "",
           display_name: u.display_name,
           is_admin: ADMIN_EMAILS.includes(String(u.email || "").toLowerCase())
         }
@@ -1047,11 +1072,11 @@ export default {
       if (q) {
         const like = `%${q}%`;
         res = await env.DB.prepare(
-          "SELECT id, display_name, email FROM auth_users WHERE id != ? AND (display_name LIKE ? OR email LIKE ?) ORDER BY display_name ASC LIMIT 40"
-        ).bind(u.id, like, like).all();
+          "SELECT id, display_name, phone, email FROM auth_users WHERE id != ? AND (display_name LIKE ? OR phone LIKE ? OR email LIKE ?) ORDER BY display_name ASC LIMIT 40"
+        ).bind(u.id, like, like, like).all();
       } else {
         res = await env.DB.prepare(
-          "SELECT id, display_name, email FROM auth_users WHERE id != ? ORDER BY id DESC LIMIT 40"
+          "SELECT id, display_name, phone, email FROM auth_users WHERE id != ? ORDER BY id DESC LIMIT 40"
         ).bind(u.id).all();
       }
       return jsonRes({ ok: true, users: res.results || [] });
@@ -1062,7 +1087,7 @@ export default {
       if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
       const res = await env.DB.prepare(`
         SELECT
-          a.id, a.display_name, a.email,
+          a.id, a.display_name, a.phone, a.email,
           (SELECT content FROM dm_messages
            WHERE (sender_id = ? AND receiver_id = a.id) OR (sender_id = a.id AND receiver_id = ?)
            ORDER BY id DESC LIMIT 1) AS last_message,
@@ -1118,8 +1143,8 @@ export default {
       const res = await env.DB.prepare(`
         SELECT
           m.id, m.content, m.created_at,
-          s.display_name AS sender_name, s.email AS sender_email,
-          r.display_name AS receiver_name, r.email AS receiver_email
+          s.display_name AS sender_name, s.phone AS sender_phone, s.email AS sender_email,
+          r.display_name AS receiver_name, r.phone AS receiver_phone, r.email AS receiver_email
         FROM dm_messages m
         JOIN auth_users s ON m.sender_id = s.id
         JOIN auth_users r ON m.receiver_id = r.id
