@@ -12,6 +12,69 @@ const ADMIN_PHONES = [
   "0093790634063"
 ];
 
+const HISTORICAL_DATES = [
+  {
+    id: "aug-19",
+    dateLabel: "۲۸ اسد / ۱۹ اګست",
+    title: "د خپلواکۍ ورځ او ملي ویاړ",
+    tag: "ملي تاریخ",
+    grad: "linear-gradient(135deg, #065f46 0%, #0d9488 55%, #10b981 100%)",
+    accent: "#a7f3d0",
+    summary: "په افغانستان کې د خپلواکۍ د بېرته ترلاسه کولو او ملي هویت د پیاوړتیا یادګار.",
+    details: "دا ورځ د خپلواکۍ، ملي حاکمیت، او د هېواد د خودکفایۍ او پرمختګ د ارمانونو یادونه کوي. په اداري او کلتوري تاریخ کې د خپلواک تصمیم نیولو او د خپلې خاورې د ابادولو پیغام لري."
+  },
+  {
+    id: "nowruz",
+    dateLabel: "۱ حمل / ۲۱ مارچ",
+    title: "نوروز او د نوي کال پیل",
+    tag: "طبیعي او کلتوري بدلون",
+    grad: "linear-gradient(135deg, #15803d 0%, #65a30d 55%, #eab308 100%)",
+    accent: "#fef08a",
+    summary: "د پسرلي راتګ، د طبیعت راژوندي کېدل، او د نوي کار او بیارغونې فصل پیل.",
+    details: "د حمل لومړۍ نېټه د پسرلي، کرنې د نوي موسم، او د تازه پیل نښه ده. په ولسوالیو او ولایتونو کې د کرنیزو چارو، سمسورتیا، او نوي هوډ لپاره ځانګړی ارزښت لري."
+  },
+  {
+    id: "admin-reforms",
+    dateLabel: "۲۴ حوت / ۱۴ مارچ",
+    title: "د اداري تشکیلاتو او ولایتي جوړښتونو پیاوړتیا",
+    tag: "اداري نظم",
+    grad: "linear-gradient(135deg, #1d4ed8 0%, #4f46e5 55%, #7c3aed 100%)",
+    accent: "#ddd6fe",
+    summary: "د ولایتونو، ولسوالیو، او خدماتي واحدونو د همغږۍ او تنظیم بهیر.",
+    details: "د ۳۴ ولایتونو او اړوندو ولسوالیو تر منځ منظم اداري تړاو، د ولسونو لاسرسی خدماتو ته، او د سیمه‌ییزې حکومتولۍ او پراختیا همغږي د پرمختګ بنسټیزې برخې دي."
+  },
+  {
+    id: "infra-drive",
+    dateLabel: "۱۵ ثور / ۵ مې",
+    title: "د اوبو، کانالونو او بیارغونې پروژو فصل",
+    tag: "بیارغونه او ابادي",
+    grad: "linear-gradient(135deg, #0369a1 0%, #0284c7 55%, #06b6d4 100%)",
+    accent: "#cffafe",
+    summary: "د اوبو زېرمو، کرنیزو کانالونو، سړکونو، او سیمه‌ییزو پروژو د چټک کار وخت.",
+    details: "د پسرلي او دوبي په میاشتو کې د سیندونو د اوبو مدیریت، د کرنیزو ځمکو خړوبونه، او د لارو او عامه تاسیساتو جوړول د خلکو په اقتصاد او ژوند مستقیم اغېز لري."
+  },
+  {
+    id: "heritage-day",
+    dateLabel: "۱۸ سنبله / ۹ سپتمبر",
+    title: "کلتوري میراث، ژبې او تاریخي هویت",
+    tag: "کلتور او ادب",
+    grad: "linear-gradient(135deg, #9d174d 0%, #db2777 55%, #f43f5e 100%)",
+    accent: "#fecdd3",
+    summary: "د هېواد د تاریخي اثارو، علمي میراث، او د پښتو او دري ژبو د بډاینې یاد.",
+    details: "د افغانستان غني تاریخ، لرغوني اثار، ادبي خزانې، او د خلکو د ګډو ارزښتونو ساتنه د راتلونکو نسلونو لپاره د هویت او پوهې سرچینه ده."
+  },
+  {
+    id: "winter-prep",
+    dateLabel: "۱ قوس / ۲۲ نومبر",
+    title: "د ژمي چمتووالی او د خدماتو دوام",
+    tag: "موسمي تدابیر",
+    grad: "linear-gradient(135deg, #b45309 0%, #d97706 55%, #f59e0b 100%)",
+    accent: "#fef3c7",
+    summary: "د سړې هوا، غرنیو لارو، او ژمنیو اړتیاوو لپاره مخکینۍ تیاري.",
+    details: "د قوس په میاشت کې د غرنیو ولسوالیو د لارو، انرژۍ، خوراکي زېرمو، او عامه خدماتو چمتووالی د ولسونو د هوساینې او خوندیتوب لپاره مهم ګام دی."
+  }
+];
+
 function makeDist(name, area, provName, note) {
   return {
     id: name.toLowerCase().replace(/[^\w\u0600-\u06FF]+/g, "-"),
@@ -896,7 +959,18 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 #inp input{margin:0;background:#1e293b;color:#fff;border:1px solid #334155;border-radius:24px}
 #send{background:var(--a);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:20px;flex-shrink:0}
 
-/* Admin Divisions & Districts UI */
+/* Admin Divisions, Dates & Districts UI */
+.dates-banner{margin:12px;padding:18px;border-radius:16px;color:#fff;background:linear-gradient(135deg,#7c3aed 0%,#db2777 55%,#f97316 100%);box-shadow:0 6px 18px #7c3aed44;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dates-banner-title{font-size:18px;font-weight:bold}
+.dates-banner-sub{font-size:13px;opacity:0.95;margin-top:4px}
+.dates-full-wrap{min-height:100%;padding:14px;background:linear-gradient(160deg,#1e1b4b 0%,#311042 45%,#0f172a 100%);color:#fff}
+.live-clock-bar{background:#ffffff1c;border:1px solid #ffffff33;border-radius:14px;padding:12px 14px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;backdrop-filter:blur(6px)}
+.hist-card{border-radius:16px;padding:18px;margin-bottom:14px;color:#fff;box-shadow:0 8px 20px #0004;border:1px solid #ffffff2b}
+.hist-date-pill{display:inline-block;background:#00000038;color:#fff;padding:5px 12px;border-radius:999px;font-size:13px;font-weight:bold}
+.hist-tag-pill{display:inline-block;background:#ffffff29;color:#fff;padding:4px 10px;border-radius:999px;font-size:12px;margin-right:6px}
+.hist-title{font-size:20px;font-weight:bold;margin:10px 0 6px}
+.hist-summary{font-size:14px;line-height:1.7;opacity:0.96}
+.hist-details{margin-top:10px;padding-top:10px;border-top:1px solid #ffffff30;font-size:14px;line-height:1.85;opacity:0.95}
 .div-item{background:#fff;margin:10px 12px;padding:15px 16px;border-radius:12px;box-shadow:0 1px 4px #0002;display:flex;align-items:center;justify-content:space-between;cursor:pointer;border-right:4px solid var(--a)}
 .div-item-title{font-size:16px;font-weight:bold;color:#111827}
 .div-item-sub{font-size:12px;color:#6b7280;margin-top:3px}
@@ -1104,6 +1178,7 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 <script>
 var all=[];
 var DIVISIONS = ${JSON.stringify(ADMIN_DIVISIONS)};
+var HIST_DATES = ${JSON.stringify(HISTORICAL_DATES)};
 if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){});}
 function $(i){return document.getElementById(i);}
 var dr=$('dr'),adr=$('adr'),ov=$('ov');
@@ -1161,6 +1236,8 @@ var dmPendingImg = '';
 var viewedPosts = {};
 var selProvince = null;
 var selDistrict = null;
+var datesMode = false;
+var clockTimer = null;
 var currentSec = 'home';
 try {
   var savedSec = localStorage.getItem('active_sec') || 'home';
@@ -1293,6 +1370,7 @@ function logoutAuth() {
   authToken = '';
   me = null;
   if (dmTimer) clearInterval(dmTimer);
+  if (clockTimer) clearInterval(clockTimer);
   closeM();
   $('stepName').style.display = 'none';
   $('stepPhone').style.display = 'block';
@@ -1305,6 +1383,7 @@ function go(s, keepScroll){
   currentSec = s;
   try { localStorage.setItem('active_sec', s); } catch (e) {}
   if (dmTimer) { clearInterval(dmTimer); dmTimer = null; }
+  if (s !== 'adm' && clockTimer) { clearInterval(clockTimer); clockTimer = null; }
   $('home').style.display=(s==='home')?'block':'none';
   $('pol').style.display=(s==='pol')?'flex':'none';
   $('msg').style.display=(s==='msg')?'flex':'none';
@@ -1326,14 +1405,38 @@ Array.prototype.forEach.call(document.querySelectorAll('button[data-s]'),functio
   b.onclick=function(){go(b.getAttribute('data-s'), false);};
 });
 
-/* Administrative Divisions: Provinces -> Districts -> Full District Details */
+/* Administrative Divisions: Dates + 34 Provinces -> Districts -> Full District Details */
+function formatLiveClock(){
+  var now = new Date();
+  var pad = function(n){ return n < 10 ? '0' + n : '' + n; };
+  var dateStr = now.toISOString().slice(0, 10);
+  var timeStr = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+  return 'نن: ' + dateStr + ' | اوسنی وخت: ' + timeStr;
+}
+
+function updateLiveClockDom(){
+  var el = $('live-clock-text');
+  if (el) el.textContent = formatLiveClock();
+}
+
 function renderAdminDivisions(){
   selProvince = null;
   selDistrict = null;
+  datesMode = false;
+  if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
   $('adm-title').textContent = 'د افغانستان اداري تشکیلات (' + DIVISIONS.length + ' ولایتونه)';
   $('adm-back-btn').style.display = 'none';
   var box = $('adm-body');
-  box.innerHTML = DIVISIONS.map(function(prov, idx){
+
+  var datesBanner = '<div class="dates-banner" onclick="openDatesSection()">' +
+    '<div>' +
+      '<div class="dates-banner-title">📅 تاریخونه او مهم پړاوونه</div>' +
+      '<div class="dates-banner-sub">په رنګینو او زړه راښکونکو سټایلونو د تاریخونو بشپړه پاڼه پرانیزئ</div>' +
+    '</div>' +
+    '<span style="font-size:22px;font-weight:bold;">‹</span>' +
+  '</div>';
+
+  var provHtml = DIVISIONS.map(function(prov, idx){
     var dCount = (prov.districts || []).length;
     return '<div class="div-item" onclick="openProvince(' + idx + ')">' +
       '<div>' +
@@ -1343,7 +1446,45 @@ function renderAdminDivisions(){
       '<span class="div-arrow">‹</span>' +
     '</div>';
   }).join('');
+
+  box.innerHTML = datesBanner + provHtml;
   box.scrollTop = 0;
+}
+
+function openDatesSection(){
+  selProvince = null;
+  selDistrict = null;
+  datesMode = true;
+  $('adm-title').textContent = '📅 تاریخونه او مهم پړاوونه';
+  $('adm-back-btn').style.display = 'inline-block';
+  var box = $('adm-body');
+
+  var cardsHtml = HIST_DATES.map(function(item){
+    return '<div class="hist-card" style="background:' + item.grad + ';">' +
+      '<div>' +
+        '<span class="hist-date-pill">🗓️ ' + escHtml(item.dateLabel) + '</span>' +
+        '<span class="hist-tag-pill">✨ ' + escHtml(item.tag) + '</span>' +
+      '</div>' +
+      '<div class="hist-title">' + escHtml(item.title) + '</div>' +
+      '<div class="hist-summary">' + escHtml(item.summary) + '</div>' +
+      '<div class="hist-details">' + escHtml(item.details) + '</div>' +
+    '</div>';
+  }).join('');
+
+  box.innerHTML = '<div class="dates-full-wrap">' +
+    '<div class="live-clock-bar">' +
+      '<div>' +
+        '<div style="font-weight:bold;font-size:15px;">🌈 د تاریخونو رنګینه او ژوندۍ پاڼه</div>' +
+        '<div id="live-clock-text" style="font-size:12px;opacity:0.9;margin-top:3px;" dir="ltr">' + escHtml(formatLiveClock()) + '</div>' +
+      '</div>' +
+      '<button type="button" class="btn-s" onclick="renderAdminDivisions()">ولایتونه</button>' +
+    '</div>' +
+    cardsHtml +
+  '</div>';
+
+  box.scrollTop = 0;
+  if (clockTimer) clearInterval(clockTimer);
+  clockTimer = setInterval(updateLiveClockDom, 1000);
 }
 
 function openProvince(provIdx){
@@ -1351,6 +1492,8 @@ function openProvince(provIdx){
   if (!prov) return;
   selProvince = prov;
   selDistrict = null;
+  datesMode = false;
+  if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
   $('adm-title').textContent = prov.name;
   $('adm-back-btn').style.display = 'inline-block';
   var box = $('adm-body');
@@ -1375,6 +1518,8 @@ function openDistrict(provIdx, distIdx){
   if (!prov || !dist) return;
   selProvince = prov;
   selDistrict = dist;
+  datesMode = false;
+  if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
   $('adm-title').textContent = dist.name;
   $('adm-back-btn').style.display = 'inline-block';
   var box = $('adm-body');
@@ -1394,6 +1539,10 @@ function openDistrict(provIdx, distIdx){
 }
 
 function admGoBack(){
+  if (datesMode) {
+    renderAdminDivisions();
+    return;
+  }
   if (selDistrict && selProvince) {
     var pIdx = DIVISIONS.indexOf(selProvince);
     if (pIdx > -1) { openProvince(pIdx); return; }
