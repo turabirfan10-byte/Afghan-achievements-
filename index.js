@@ -5,6 +5,11 @@ const ADMIN_EMAILS = [
   "turabirfan5@gmail.com"
 ];
 
+const ADMIN_PHONES = [
+  "0093777179674",
+  "0093790634063"
+];
+
 const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"];
 const OPENAI_MODEL = "gpt-4o-mini";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -121,6 +126,19 @@ function normalizePhone(raw) {
   return String(raw || "").replace(/[^\d+]/g, "").trim();
 }
 
+function isAdminUser(u) {
+  if (!u) return false;
+  const em = String(u.email || "").toLowerCase().trim();
+  const ph = normalizePhone(u.phone || "");
+  const phDigits = ph.replace(/\D/g, "");
+  const adminPhonesNorm = ADMIN_PHONES.map(p => normalizePhone(p));
+  const adminDigitsNorm = ADMIN_PHONES.map(p => normalizePhone(p).replace(/\D/g, "")).filter(Boolean);
+  if (em && ADMIN_EMAILS.includes(em)) return true;
+  if (ph && adminPhonesNorm.includes(ph)) return true;
+  if (phDigits && adminDigitsNorm.includes(phDigits)) return true;
+  return false;
+}
+
 async function ensureTables(db) {
   await db.batch([
     db.prepare(`
@@ -139,6 +157,7 @@ async function ensureTables(db) {
         sender_id INTEGER NOT NULL,
         receiver_id INTEGER NOT NULL,
         content TEXT NOT NULL,
+        image_data TEXT,
         created_at TEXT NOT NULL
       )
     `)
@@ -148,6 +167,9 @@ async function ensureTables(db) {
   } catch (e) {}
   try {
     await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_auth_users_phone ON auth_users(phone)").run();
+  } catch (e) {}
+  try {
+    await db.prepare("ALTER TABLE dm_messages ADD COLUMN image_data TEXT").run();
   } catch (e) {}
 }
 
@@ -244,7 +266,9 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 .dm-b{max-width:80%;padding:10px 13px;border-radius:14px;font-size:15px;line-height:1.6;word-wrap:break-word}
 .dm-b.me{align-self:flex-start;background:var(--a);color:#fff}
 .dm-b.him{align-self:flex-end;background:#fff;color:#111827;box-shadow:0 1px 3px #0002}
-.dm-send-bar{display:flex;gap:8px;padding:10px 12px;background:#fff;border-top:1px solid #e5e7eb}
+.dm-img{max-width:100%;max-height:240px;border-radius:10px;margin-top:6px;display:block}
+.dm-prev-wrap{display:none;align-items:center;justify-content:space-between;padding:6px 12px;background:#fef3c7;color:#92400e;font-size:13px;border-top:1px solid #fde68a}
+.dm-send-bar{display:flex;gap:8px;padding:10px 12px;background:#fff;border-top:1px solid #e5e7eb;align-items:center}
 .dm-send-bar input{margin:0;flex:1}
 .adm-row{background:#fff;border-radius:12px;padding:12px;margin-bottom:8px;box-shadow:0 1px 3px #0001;font-size:13px}
 </style>
@@ -256,7 +280,7 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
   <div id="stepPhone" class="gate-box">
     <h2>د افغانستان بیارغونه</h2>
     <p>د ننوتلو لپاره خپل د تلیفون نمبر ولیکئ؛ پرته له کوم کوډ به سمدلاسه داخل شئ.</p>
-    <input id="gatePhoneInput" type="tel" placeholder="+93770000000" dir="ltr" onkeydown="if(event.key==='Enter') loginWithPhone()">
+    <input id="gatePhoneInput" type="tel" placeholder="0093777179674" dir="ltr" onkeydown="if(event.key==='Enter') loginWithPhone()">
     <button id="btnLoginPhone" class="btn-p" style="width:100%;margin-top:10px;" onclick="loginWithPhone()">په نمبر ننوځئ</button>
     <div id="gateErr" style="color:#f87171;font-size:13px;margin-top:12px;"></div>
   </div>
@@ -333,7 +357,13 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
       <button class="btn-s" onclick="closeDmRoom()">شاته</button>
     </div>
     <div id="dmChatBox" class="dm-chat-box"></div>
+    <div id="dmImgPrevBar" class="dm-prev-wrap">
+      <span id="dmImgPrevLabel">🖼️ عکس غوره شو</span>
+      <button class="btn-s" onclick="clearDmImg()">لرې کول</button>
+    </div>
     <div class="dm-send-bar">
+      <button type="button" class="btn-s" style="font-size:18px;padding:9px 11px;" onclick="$('dmImgFile').click()">🖼️</button>
+      <input type="file" id="dmImgFile" accept="image/*" style="display:none" onchange="onDmImgPicked(event)">
       <input id="dmMsgInput" placeholder="خپل پیغام ولیکئ..." onkeydown="if(event.key==='Enter') sendDm()">
       <button class="btn-p" onclick="sendDm()">لېږل</button>
     </div>
@@ -404,6 +434,7 @@ var authToken = localStorage.getItem('auth_token') || '';
 var me = null;
 var dmPeer = null;
 var dmTimer = null;
+var dmPendingImg = '';
 
 function authHeaders() {
   return { 'content-type': 'application/json', 'authorization': 'Bearer ' + authToken };
@@ -541,6 +572,7 @@ Array.prototype.forEach.call(document.querySelectorAll('button[data-s]'),functio
 function switchDmTab(t) {
   if (dmTimer) { clearInterval(dmTimer); dmTimer = null; }
   dmPeer = null;
+  clearDmImg();
   $('dtabChats').classList.remove('active');
   $('dtabFind').classList.remove('active');
   $('dtabAdmin').classList.remove('active');
@@ -568,6 +600,35 @@ function peerSubtitle(u) {
   return u.phone || u.email || '';
 }
 
+function clearDmImg() {
+  dmPendingImg = '';
+  if ($('dmImgFile')) $('dmImgFile').value = '';
+  if ($('dmImgPrevBar')) $('dmImgPrevBar').style.display = 'none';
+}
+
+function onDmImgPicked(e) {
+  var f = e.target.files && e.target.files[0];
+  if (!f) return;
+  var rd = new FileReader();
+  rd.onload = function() {
+    var im = new Image();
+    im.onload = function() {
+      var max = 900, w = im.width, h = im.height;
+      if (w > h) { if (w > max) { h = Math.round(h * max / w); w = max; } }
+      else { if (h > max) { w = Math.round(w * max / h); h = max; } }
+      var c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      c.getContext('2d').drawImage(im, 0, 0, w, h);
+      dmPendingImg = c.toDataURL('image/jpeg', 0.75);
+      $('dmImgPrevLabel').textContent = '🖼️ عکس چمتو شو (' + Math.round(dmPendingImg.length / 1024) + ' KB)';
+      $('dmImgPrevBar').style.display = 'flex';
+    };
+    im.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+}
+
 async function loadDmConversations() {
   var r = await fetch('/api/dm/conversations', { headers: { 'authorization': 'Bearer ' + authToken } });
   var j = await r.json();
@@ -579,11 +640,12 @@ async function loadDmConversations() {
   }
   box.innerHTML = rows.map(function(u) {
     var sub = peerSubtitle(u);
+    var preview = u.last_message || (u.last_has_image ? '🖼️ عکس' : '');
     return '<div class="dm-user" data-id="' + u.id + '" data-n="' + escAttr(u.display_name) + '" data-c="' + escAttr(sub) + '" onclick="openDmFromEl(this)">' +
       '<div style="min-width:0;">' +
         '<div style="font-weight:bold;">' + escHtml(u.display_name) + '</div>' +
         '<div style="font-size:11px;color:#6b7280;" dir="ltr">' + escHtml(sub) + '</div>' +
-        '<div style="font-size:13px;color:#374151;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(u.last_message || '') + '</div>' +
+        '<div style="font-size:13px;color:#374151;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(preview) + '</div>' +
       '</div>' +
       '<span style="color:var(--a);font-size:13px;font-weight:bold;">چټ</span>' +
     '</div>';
@@ -618,6 +680,7 @@ function openDmFromEl(el) {
 
 async function openDmRoom(id, name, contact) {
   dmPeer = { id: id, name: name, contact: contact };
+  clearDmImg();
   $('dmChatsPanel').style.display = 'none';
   $('dmFindPanel').style.display = 'none';
   $('dmAdminPanel').style.display = 'none';
@@ -632,6 +695,7 @@ async function openDmRoom(id, name, contact) {
 function closeDmRoom() {
   if (dmTimer) { clearInterval(dmTimer); dmTimer = null; }
   dmPeer = null;
+  clearDmImg();
   switchDmTab('chats');
 }
 
@@ -643,8 +707,11 @@ async function loadDmMessages() {
   var rows = j.messages || [];
   box.innerHTML = rows.map(function(m) {
     var mine = me && m.sender_id === me.id;
+    var imgHtml = m.image_data ? '<img class="dm-img" src="' + m.image_data + '" alt="">' : '';
+    var txtHtml = m.content ? '<div>' + escHtml(m.content) + '</div>' : '';
     return '<div class="dm-b ' + (mine ? 'me' : 'him') + '">' +
-      '<div>' + escHtml(m.content) + '</div>' +
+      txtHtml +
+      imgHtml +
       '<div style="font-size:10px;opacity:0.7;margin-top:4px;">' + (m.created_at || '').slice(0, 16).replace('T', ' ') + '</div>' +
     '</div>';
   }).join('');
@@ -654,12 +721,14 @@ async function loadDmMessages() {
 async function sendDm() {
   if (!dmPeer) return;
   var txt = $('dmMsgInput').value.trim();
-  if (!txt) return;
+  var img = dmPendingImg;
+  if (!txt && !img) return;
   $('dmMsgInput').value = '';
+  clearDmImg();
   await fetch('/api/dm/messages', {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ receiver_id: dmPeer.id, content: txt })
+    body: JSON.stringify({ receiver_id: dmPeer.id, content: txt, image_data: img })
   });
   await loadDmMessages();
 }
@@ -676,11 +745,13 @@ async function loadAdminDms() {
   box.innerHTML = rows.map(function(m) {
     var sInfo = m.sender_phone || m.sender_email || '';
     var rInfo = m.receiver_phone || m.receiver_email || '';
+    var imgHtml = m.image_data ? '<img class="dm-img" src="' + m.image_data + '" alt="">' : '';
     return '<div class="adm-row">' +
       '<div style="font-weight:bold;color:var(--a);">' +
         'له: ' + escHtml(m.sender_name) + ' (' + escHtml(sInfo) + ') ← ته: ' + escHtml(m.receiver_name) + ' (' + escHtml(rInfo) + ')' +
       '</div>' +
-      '<div style="margin-top:6px;font-size:15px;">' + escHtml(m.content) + '</div>' +
+      (m.content ? '<div style="margin-top:6px;font-size:15px;">' + escHtml(m.content) + '</div>' : '') +
+      imgHtml +
       '<div style="font-size:11px;color:#6b7280;margin-top:4px;">' + (m.created_at || '').slice(0, 19).replace('T', ' ') + '</div>' +
     '</div>';
   }).join('');
@@ -1031,7 +1102,7 @@ export default {
           phone: u.phone,
           email: u.email || "",
           display_name: u.display_name,
-          is_admin: ADMIN_EMAILS.includes(String(u.email || "").toLowerCase())
+          is_admin: isAdminUser(u)
         }
       });
     }
@@ -1047,7 +1118,7 @@ export default {
           phone: u.phone || "",
           email: u.email || "",
           display_name: u.display_name,
-          is_admin: ADMIN_EMAILS.includes(String(u.email || "").toLowerCase())
+          is_admin: isAdminUser(u)
         }
       });
     }
@@ -1091,6 +1162,9 @@ export default {
           (SELECT content FROM dm_messages
            WHERE (sender_id = ? AND receiver_id = a.id) OR (sender_id = a.id AND receiver_id = ?)
            ORDER BY id DESC LIMIT 1) AS last_message,
+          (SELECT CASE WHEN image_data IS NOT NULL AND image_data != '' THEN 1 ELSE 0 END FROM dm_messages
+           WHERE (sender_id = ? AND receiver_id = a.id) OR (sender_id = a.id AND receiver_id = ?)
+           ORDER BY id DESC LIMIT 1) AS last_has_image,
           (SELECT created_at FROM dm_messages
            WHERE (sender_id = ? AND receiver_id = a.id) OR (sender_id = a.id AND receiver_id = ?)
            ORDER BY id DESC LIMIT 1) AS last_time
@@ -1101,7 +1175,7 @@ export default {
             WHERE (m.sender_id = ? AND m.receiver_id = a.id) OR (m.sender_id = a.id AND m.receiver_id = ?)
           )
         ORDER BY last_time DESC
-      `).bind(u.id, u.id, u.id, u.id, u.id, u.id, u.id).all();
+      `).bind(u.id, u.id, u.id, u.id, u.id, u.id, u.id, u.id, u.id).all();
       return jsonRes({ ok: true, conversations: res.results || [] });
     }
 
@@ -1111,7 +1185,7 @@ export default {
       const peerId = Number(url.searchParams.get("user_id") || 0);
       if (!peerId) return jsonRes({ ok: false, error: "Invalid user_id" }, 400);
       const res = await env.DB.prepare(`
-        SELECT id, sender_id, receiver_id, content, created_at
+        SELECT id, sender_id, receiver_id, content, image_data, created_at
         FROM dm_messages
         WHERE (sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)
         ORDER BY id ASC LIMIT 200
@@ -1126,23 +1200,24 @@ export default {
       try { b = await request.json(); } catch (e) { return jsonRes({ ok: false, error: "تېروتنه" }, 400); }
       const receiverId = Number(b.receiver_id || 0);
       const content = String(b.content || "").trim().slice(0, 2000);
-      if (!receiverId || receiverId === u.id || !content) {
+      const imageData = typeof b.image_data === "string" && b.image_data.startsWith("data:image/") && b.image_data.length < 1100000 ? b.image_data : "";
+      if (!receiverId || receiverId === u.id || (!content && !imageData)) {
         return jsonRes({ ok: false, error: "پیغام یا ترلاسه کوونکی ناسم دی" }, 400);
       }
       const now = new Date().toISOString();
-      await env.DB.prepare("INSERT INTO dm_messages (sender_id, receiver_id, content, created_at) VALUES (?, ?, ?, ?)")
-        .bind(u.id, receiverId, content, now).run();
+      await env.DB.prepare("INSERT INTO dm_messages (sender_id, receiver_id, content, image_data, created_at) VALUES (?, ?, ?, ?, ?)")
+        .bind(u.id, receiverId, content, imageData || null, now).run();
       return jsonRes({ ok: true });
     }
 
     if (path === "/api/admin/dm-messages" && request.method === "GET") {
       const u = await getAuthUser(request, env.DB);
-      if (!u || !ADMIN_EMAILS.includes(String(u.email || "").toLowerCase())) {
+      if (!isAdminUser(u)) {
         return jsonRes({ ok: false, error: "یوازې ادمین ته اجازه شته" }, 403);
       }
       const res = await env.DB.prepare(`
         SELECT
-          m.id, m.content, m.created_at,
+          m.id, m.content, m.image_data, m.created_at,
           s.display_name AS sender_name, s.phone AS sender_phone, s.email AS sender_email,
           r.display_name AS receiver_name, r.phone AS receiver_phone, r.email AS receiver_email
         FROM dm_messages m
