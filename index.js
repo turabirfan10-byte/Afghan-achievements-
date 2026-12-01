@@ -618,7 +618,7 @@ async function loadDmConversations() {
     return;
   }
   box.innerHTML = rows.map(function(u) {
-    return '<div class="dm-user" onclick="openDmRoom(' + u.id + ', \'' + escAttr(u.display_name) + '\', \'' + escAttr(u.email) + '\')">' +
+    return '<div class="dm-user" data-id="' + u.id + '" data-n="' + escAttr(u.display_name) + '" data-e="' + escAttr(u.email) + '" onclick="openDmFromEl(this)">' +
       '<div style="min-width:0;">' +
         '<div style="font-weight:bold;">' + escHtml(u.display_name) + '</div>' +
         '<div style="font-size:11px;color:#6b7280;">' + escHtml(u.email) + '</div>' +
@@ -640,7 +640,7 @@ async function searchDmUsers() {
     return;
   }
   box.innerHTML = rows.map(function(u) {
-    return '<div class="dm-user" onclick="openDmRoom(' + u.id + ', \'' + escAttr(u.display_name) + '\', \'' + escAttr(u.email) + '\')">' +
+    return '<div class="dm-user" data-id="' + u.id + '" data-n="' + escAttr(u.display_name) + '" data-e="' + escAttr(u.email) + '" onclick="openDmFromEl(this)">' +
       '<div style="min-width:0;">' +
         '<div style="font-weight:bold;">' + escHtml(u.display_name) + '</div>' +
         '<div style="font-size:12px;color:#6b7280;">' + escHtml(u.email) + '</div>' +
@@ -648,6 +648,10 @@ async function searchDmUsers() {
       '<button class="btn-p">پیغام</button>' +
     '</div>';
   }).join('');
+}
+
+function openDmFromEl(el) {
+  openDmRoom(Number(el.getAttribute('data-id')), el.getAttribute('data-n'), el.getAttribute('data-e'));
 }
 
 async function openDmRoom(id, name, email) {
