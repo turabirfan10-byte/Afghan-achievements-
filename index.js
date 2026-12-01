@@ -117,17 +117,22 @@ async function handleAI(request, env) {
   return Response.json({ ok: false, error: "اوس ځواب نه شي ورکولی. وروسته بیا هڅه وکړئ." });
 }
 
-async function ensureAuthAndDM(db) {
+async function ensureTables(db) {
   await db.batch([
     db.prepare(`
       CREATE TABLE IF NOT EXISTS auth_users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        google_sub TEXT,
         email TEXT UNIQUE NOT NULL,
         display_name TEXT NOT NULL,
-        avatar TEXT,
         session_token TEXT,
         created_at TEXT
+      )
+    `),
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS otp_codes (
+        email TEXT PRIMARY KEY,
+        code TEXT NOT NULL,
+        expires_at INTEGER NOT NULL
       )
     `),
     db.prepare(`
@@ -162,8 +167,7 @@ function html(s) {
   return new Response(s, { headers: { "content-type": "text/html;charset=UTF-8" } });
 }
 
-function renderPAGE(googleClientId) {
-  return `<!DOCTYPE html>
+const PAGE = `<!DOCTYPE html>
 <html lang="ps" dir="rtl">
 <head>
 <meta charset="UTF-8">
@@ -171,7 +175,6 @@ function renderPAGE(googleClientId) {
 <meta name="theme-color" content="#0f766e">
 <link rel="manifest" href="/manifest.webmanifest">
 <title>د افغانستان بیارغونه</title>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 :root{--a:#0f766e;--al:#ccfbf1}
 *{-webkit-tap-highlight-color:transparent;box-sizing:border-box}
@@ -219,12 +222,13 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 #inp input{margin:0;background:#1e293b;color:#fff;border:1px solid #334155;border-radius:24px}
 #send{background:var(--a);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:20px;flex-shrink:0}
 
-/* Gate & DM Styles */
+/* OTP Gate & DM Styles */
 #authGate{position:fixed;inset:0;background:#0f172a;color:#f8fafc;z-index:90;display:flex;align-items:center;justify-content:center;padding:16px}
 .gate-box{width:100%;max-width:420px;background:#1e293b;border:1px solid #334155;border-radius:16px;padding:24px 18px;text-align:center}
 .gate-box h2{margin:0 0 8px;color:#38bdf8;font-size:20px}
-.gate-box p{color:#94a3b8;font-size:14px;line-height:1.6;margin:0 0 18px}
-.btn-p{background:var(--a);color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:bold;cursor:pointer}
+.gate-box p{color:#94a3b8;font-size:14px;line-height:1.6;margin:0 0 16px}
+.gate-box input{background:#0f172a;color:#fff;border:1px solid #475569;text-align:center}
+.btn-p{background:var(--a);color:#fff;border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:bold;cursor:pointer}
 .btn-s{background:#334155;color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:13px;cursor:pointer}
 .btn-w{background:#d97706;color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:bold;cursor:pointer}
 .dm-tabs{display:flex;background:#fff;border-bottom:1px solid #e5e7eb}
@@ -232,7 +236,6 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 .dm-tab.active{color:var(--a);border-bottom-color:var(--a)}
 .dm-panel{flex:1;overflow:auto;padding:12px}
 .dm-user{display:flex;align-items:center;justify-content:space-between;background:#fff;padding:11px 12px;border-radius:12px;margin-bottom:8px;box-shadow:0 1px 3px #0001;cursor:pointer;gap:8px}
-.dm-av{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#e5e7eb;flex-shrink:0}
 .dm-chat-box{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
 .dm-b{max-width:80%;padding:10px 13px;border-radius:14px;font-size:15px;line-height:1.6;word-wrap:break-word}
 .dm-b.me{align-self:flex-start;background:var(--a);color:#fff}
@@ -244,34 +247,30 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 </head>
 <body>
 
-<!-- First-time Login & Name Gate -->
+<!-- OTP Login & Name Gate -->
 <div id="authGate">
-  <div id="stepGoogle" class="gate-box">
+  <div id="stepEmail" class="gate-box">
     <h2>د افغانستان بیارغونه</h2>
-    <p>اپلیکیشن ته د ننوتلو، نوم ثبتولو، او د نورو کاروونکو سره د خبرو لپاره لومړی په خپل جیمیل حساب ننوځئ.</p>
-    <div style="display:flex;justify-content:center;margin:10px 0;">
-      <div id="g_id_onload"
-           data-client_id="${googleClientId}"
-           data-callback="onGoogleSignIn"
-           data-auto_prompt="false">
-      </div>
-      <div class="g_id_signin"
-           data-type="standard"
-           data-size="large"
-           data-theme="outline"
-           data-text="sign_in_with"
-           data-shape="rectangular"
-           data-logo_alignment="left">
-      </div>
-    </div>
+    <p>د ننوتلو لپاره خپل جیمیل ولیکئ؛ موږ به ستاسو جیمیل ته ۶ عددي کوډ (OTP) درولېږو.</p>
+    <input id="gateEmailInput" type="email" placeholder="example@gmail.com" dir="ltr">
+    <button id="btnSendOtp" class="btn-p" style="width:100%;margin-top:10px;" onclick="requestOtp()">کوډ ولېږئ</button>
     <div id="gateErr" style="color:#f87171;font-size:13px;margin-top:12px;"></div>
+  </div>
+
+  <div id="stepOtp" class="gate-box" style="display:none;">
+    <h2>کوډ تایید کړئ</h2>
+    <p id="otpSentMsg">ستاسو جیمیل ته ۶ عددي کوډ ولېږل شو. هغه دلته ولیکئ:</p>
+    <input id="gateOtpInput" type="number" placeholder="123456" dir="ltr" style="font-size:20px;letter-spacing:4px;">
+    <button id="btnVerifyOtp" class="btn-p" style="width:100%;margin-top:10px;" onclick="verifyOtp()">تایید او ننوتل</button>
+    <button class="btn-s" style="width:100%;margin-top:8px;" onclick="backToEmail()">جیمیل بدلول</button>
+    <div id="otpErr" style="color:#f87171;font-size:13px;margin-top:12px;"></div>
   </div>
 
   <div id="stepName" class="gate-box" style="display:none;">
     <h2>خپل نوم ثبت کړئ</h2>
     <p>نور کاروونکي به تاسو په همدې نوم او جیمیل پېژني او لټوي.</p>
     <input id="gateNameInput" placeholder="خپل بشپړ نوم ولیکئ...">
-    <button class="btn-p" style="width:100%;margin-top:10px;padding:12px;" onclick="submitName()">نوم خوندي کړئ او داخل شئ</button>
+    <button class="btn-p" style="width:100%;margin-top:10px;" onclick="submitName()">نوم خوندي کړئ او داخل شئ</button>
     <div id="nameErr" style="color:#f87171;font-size:13px;margin-top:10px;"></div>
   </div>
 </div>
@@ -405,8 +404,9 @@ function nextCol(){ci=(ci+1)%7;try{localStorage.setItem('ci',ci);}catch(e){}appl
 $('col1').onclick=$('col2').onclick=nextCol;
 applyCol();
 
-/* Auth + Name Gate */
+/* OTP Auth + Name Gate */
 var authToken = localStorage.getItem('auth_token') || '';
+var pendingEmail = '';
 var me = null;
 var dmPeer = null;
 var dmTimer = null;
@@ -421,32 +421,77 @@ window.addEventListener('DOMContentLoaded', function() {
   }
 });
 
-async function onGoogleSignIn(resp) {
-  $('gateErr').textContent = 'د تایید په حال کې...';
+async function requestOtp() {
+  var email = ($('gateEmailInput').value || '').trim().toLowerCase();
+  if (!email || email.indexOf('@') < 1) {
+    $('gateErr').textContent = 'مهرباني وکړئ سم جیمیل ولیکئ';
+    return;
+  }
+  $('btnSendOtp').disabled = true;
+  $('gateErr').textContent = 'کوډ لېږل کېږي...';
   try {
-    var r = await fetch('/api/auth/google', {
+    var r = await fetch('/api/auth/send-otp', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ credential: resp.credential })
+      body: JSON.stringify({ email: email })
     });
     var j = await r.json();
+    $('btnSendOtp').disabled = false;
     if (!r.ok || !j.ok) {
-      $('gateErr').textContent = j.error || 'په جیمیل ننوتل ناکام شول';
+      $('gateErr').textContent = j.error || 'کوډ ونه لېږل شو';
+      return;
+    }
+    pendingEmail = email;
+    $('gateErr').textContent = '';
+    $('stepEmail').style.display = 'none';
+    $('stepOtp').style.display = 'block';
+    $('otpSentMsg').textContent = 'کوډ (' + email + ') ته ولېږل شو. خپل Gmail او Spam وګورئ:';
+  } catch (e) {
+    $('btnSendOtp').disabled = false;
+    $('gateErr').textContent = 'انټرنیټ ستونزه';
+  }
+}
+
+function backToEmail() {
+  $('stepOtp').style.display = 'none';
+  $('stepEmail').style.display = 'block';
+  $('otpErr').textContent = '';
+}
+
+async function verifyOtp() {
+  var code = ($('gateOtpInput').value || '').trim();
+  if (code.length < 4) {
+    $('otpErr').textContent = '۶ عددي کوډ ولیکئ';
+    return;
+  }
+  $('btnVerifyOtp').disabled = true;
+  $('otpErr').textContent = 'د تایید په حال کې...';
+  try {
+    var r = await fetch('/api/auth/verify-otp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: pendingEmail, code: code })
+    });
+    var j = await r.json();
+    $('btnVerifyOtp').disabled = false;
+    if (!r.ok || !j.ok) {
+      $('otpErr').textContent = j.error || 'کوډ غلط دی یا وخت یې تېر شوی';
       return;
     }
     authToken = j.token;
     localStorage.setItem('auth_token', authToken);
     me = j.user;
-    $('gateErr').textContent = '';
+    $('otpErr').textContent = '';
     if (j.needs_name) {
-      $('stepGoogle').style.display = 'none';
+      $('stepOtp').style.display = 'none';
       $('stepName').style.display = 'block';
       $('gateNameInput').value = me.display_name || '';
     } else {
       unlockApp();
     }
   } catch (e) {
-    $('gateErr').textContent = 'انټرنیټ یا سرور ستونزه';
+    $('btnVerifyOtp').disabled = false;
+    $('otpErr').textContent = 'نښلېدل ناکام شو';
   }
 }
 
@@ -462,7 +507,8 @@ async function checkMe() {
 
 function openNameEditor() {
   closeM();
-  $('stepGoogle').style.display = 'none';
+  $('stepEmail').style.display = 'none';
+  $('stepOtp').style.display = 'none';
   $('stepName').style.display = 'block';
   $('gateNameInput').value = me ? me.display_name : '';
   $('authGate').style.display = 'flex';
@@ -509,7 +555,8 @@ function logoutAuth() {
   if (dmTimer) clearInterval(dmTimer);
   closeM();
   $('stepName').style.display = 'none';
-  $('stepGoogle').style.display = 'block';
+  $('stepOtp').style.display = 'none';
+  $('stepEmail').style.display = 'block';
   $('authGate').style.display = 'flex';
 }
 
@@ -534,7 +581,7 @@ Array.prototype.forEach.call(document.querySelectorAll('button[data-s]'),functio
   b.onclick=function(){go(b.getAttribute('data-s'));};
 });
 
-/* Direct Messenger (Name + Gmail Search + Private Chat + Admin View) */
+/* Direct Messenger */
 function switchDmTab(t) {
   if (dmTimer) { clearInterval(dmTimer); dmTimer = null; }
   dmPeer = null;
@@ -567,18 +614,15 @@ async function loadDmConversations() {
   var box = $('dmConvList');
   var rows = j.conversations || [];
   if (!rows.length) {
-    box.innerHTML = '<div class="card">تر اوسه مو چا ته خصوصي پیغام نه دی لېږلی. د "د نوم او جیمیل لټون" ټب ووهئ او څوک پیدا کړئ.</div>';
+    box.innerHTML = '<div class="card">تر اوسه مو چا ته خصوصي پیغام نه دی لېږلی. د "د نوم او جیمیل لټون" ټب ووهئ.</div>';
     return;
   }
   box.innerHTML = rows.map(function(u) {
     return '<div class="dm-user" onclick="openDmRoom(' + u.id + ', \'' + escAttr(u.display_name) + '\', \'' + escAttr(u.email) + '\')">' +
-      '<div style="display:flex;align-items:center;gap:10px;min-width:0;">' +
-        '<img class="dm-av" src="' + escAttr(u.avatar || '') + '" onerror="this.style.display=\'none\'">' +
-        '<div style="min-width:0;">' +
-          '<div style="font-weight:bold;">' + escHtml(u.display_name) + '</div>' +
-          '<div style="font-size:11px;color:#6b7280;">' + escHtml(u.email) + '</div>' +
-          '<div style="font-size:13px;color:#374151;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(u.last_message || '') + '</div>' +
-        '</div>' +
+      '<div style="min-width:0;">' +
+        '<div style="font-weight:bold;">' + escHtml(u.display_name) + '</div>' +
+        '<div style="font-size:11px;color:#6b7280;">' + escHtml(u.email) + '</div>' +
+        '<div style="font-size:13px;color:#374151;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(u.last_message || '') + '</div>' +
       '</div>' +
       '<span style="color:var(--a);font-size:13px;font-weight:bold;">چټ</span>' +
     '</div>';
@@ -597,12 +641,9 @@ async function searchDmUsers() {
   }
   box.innerHTML = rows.map(function(u) {
     return '<div class="dm-user" onclick="openDmRoom(' + u.id + ', \'' + escAttr(u.display_name) + '\', \'' + escAttr(u.email) + '\')">' +
-      '<div style="display:flex;align-items:center;gap:10px;min-width:0;">' +
-        '<img class="dm-av" src="' + escAttr(u.avatar || '') + '" onerror="this.style.display=\'none\'">' +
-        '<div style="min-width:0;">' +
-          '<div style="font-weight:bold;">' + escHtml(u.display_name) + '</div>' +
-          '<div style="font-size:12px;color:#6b7280;">' + escHtml(u.email) + '</div>' +
-        '</div>' +
+      '<div style="min-width:0;">' +
+        '<div style="font-weight:bold;">' + escHtml(u.display_name) + '</div>' +
+        '<div style="font-size:12px;color:#6b7280;">' + escHtml(u.email) + '</div>' +
       '</div>' +
       '<button class="btn-p">پیغام</button>' +
     '</div>';
@@ -820,7 +861,6 @@ $('q').addEventListener('input',function(){show(all);});
 </script>
 </body>
 </html>`;
-}
 
 const ADMIN = `<!DOCTYPE html>
 <html lang="ps" dir="rtl">
@@ -958,9 +998,9 @@ export default {
 
     if (env.DB) {
       try {
-        await ensureAuthAndDM(env.DB);
+        await ensureTables(env.DB);
       } catch (e) {
-        return jsonRes({ ok: false, error: "DB init error: " + e.message }, 500);
+        return jsonRes({ ok: false, error: "DB error: " + e.message }, 500);
       }
     }
 
@@ -986,39 +1026,74 @@ export default {
       if (assetRes.status !== 404) return assetRes;
     }
 
-    /* Google Auth + Name Profile Endpoints */
-    if (path === "/api/auth/google" && request.method === "POST") {
+    /* 1. Send OTP to Gmail via Resend */
+    if (path === "/api/auth/send-otp" && request.method === "POST") {
+      if (!env.DB) return jsonRes({ ok: false, error: "DB نه دی وصل" }, 500);
+      if (!env.RESEND_API_KEY) return jsonRes({ ok: false, error: "RESEND_API_KEY په Cloudflare کې اضافه کړئ" }, 500);
+      let b;
+      try { b = await request.json(); } catch (e) { return jsonRes({ ok: false, error: "تېروتنه" }, 400); }
+      const email = String(b.email || "").toLowerCase().trim();
+      if (!email || !email.includes("@")) return jsonRes({ ok: false, error: "سم جیمیل ولیکئ" }, 400);
+
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      const expiresAt = Date.now() + 10 * 60 * 1000;
+
+      await env.DB.prepare(
+        "INSERT OR REPLACE INTO otp_codes (email, code, expires_at) VALUES (?, ?, ?)"
+      ).bind(email, code, expiresAt).run();
+
+      const mailRes = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + env.RESEND_API_KEY
+        },
+        body: JSON.stringify({
+          from: "Afghan Achievements <onboarding@resend.dev>",
+          to: [email],
+          subject: "ستاسو د ننوتلو کوډ: " + code,
+          html: `<div dir="rtl" style="font-family:sans-serif;padding:20px;"><h2>د افغانستان بیارغونه</h2><p>ستاسو د ننوتلو پټ کوډ (OTP):</p><h1 style="letter-spacing:4px;color:#0f766e;">${code}</h1><p>دا کوډ تر ۱۰ دقیقو پورې د اعتبار وړ دی.</p></div>`
+        })
+      });
+
+      if (!mailRes.ok) {
+        const errTxt = await mailRes.text();
+        return jsonRes({ ok: false, error: "ایمیل ونه لېږل شو: " + errTxt }, 500);
+      }
+
+      return jsonRes({ ok: true });
+    }
+
+    /* 2. Verify OTP & Create Session */
+    if (path === "/api/auth/verify-otp" && request.method === "POST") {
       if (!env.DB) return jsonRes({ ok: false, error: "DB نه دی وصل" }, 500);
       let b;
       try { b = await request.json(); } catch (e) { return jsonRes({ ok: false, error: "تېروتنه" }, 400); }
-      if (!b.credential) return jsonRes({ ok: false, error: "Google credential نشته" }, 400);
+      const email = String(b.email || "").toLowerCase().trim();
+      const code = String(b.code || "").trim();
 
-      const vr = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(b.credential)}`);
-      if (!vr.ok) return jsonRes({ ok: false, error: "د ګوګل حساب تایید نشو" }, 401);
-      const p = await vr.json();
-      if (env.GOOGLE_CLIENT_ID && p.aud !== env.GOOGLE_CLIENT_ID) {
-        return jsonRes({ ok: false, error: "GOOGLE_CLIENT_ID سمون نه خوري" }, 401);
+      const row = await env.DB.prepare("SELECT * FROM otp_codes WHERE email = ?").bind(email).first();
+      if (!row || row.code !== code || Date.now() > row.expires_at) {
+        return jsonRes({ ok: false, error: "کوډ غلط دی یا وخت یې پوره شوی" }, 401);
       }
 
-      const email = String(p.email || "").toLowerCase().trim();
-      if (!email) return jsonRes({ ok: false, error: "ایمیل ونه موندل شو" }, 400);
-      const sub = String(p.sub || "");
-      const defName = String(p.name || email.split("@")[0]).slice(0, 50);
-      const avatar = String(p.picture || "");
+      await env.DB.prepare("DELETE FROM otp_codes WHERE email = ?").bind(email).run();
+
       const token = crypto.randomUUID() + "-" + crypto.randomUUID();
       const now = new Date().toISOString();
-
       let u = await env.DB.prepare("SELECT * FROM auth_users WHERE email = ?").bind(email).first();
       let needsName = false;
+
       if (!u) {
         needsName = true;
+        const defName = email.split("@")[0];
         const ins = await env.DB.prepare(
-          "INSERT INTO auth_users (google_sub, email, display_name, avatar, session_token, created_at) VALUES (?, ?, ?, ?, ?, ?)"
-        ).bind(sub, email, defName, avatar, token, now).run();
-        u = { id: ins.meta.last_row_id, email, display_name: defName, avatar };
+          "INSERT INTO auth_users (email, display_name, session_token, created_at) VALUES (?, ?, ?, ?)"
+        ).bind(email, defName, token, now).run();
+        u = { id: ins.meta.last_row_id, email, display_name: defName };
       } else {
-        await env.DB.prepare("UPDATE auth_users SET session_token = ?, avatar = ? WHERE id = ?")
-          .bind(token, avatar, u.id).run();
+        await env.DB.prepare("UPDATE auth_users SET session_token = ? WHERE id = ?")
+          .bind(token, u.id).run();
       }
 
       return jsonRes({
@@ -1029,14 +1104,13 @@ export default {
           id: u.id,
           email: u.email,
           display_name: u.display_name,
-          avatar: u.avatar,
           is_admin: ADMIN_EMAILS.includes(email)
         }
       });
     }
 
+    /* 3. Session & Profile */
     if (path === "/api/me" && request.method === "GET") {
-      if (!env.DB) return jsonRes({ ok: false }, 500);
       const u = await getAuthUser(request, env.DB);
       if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
       return jsonRes({
@@ -1045,14 +1119,12 @@ export default {
           id: u.id,
           email: u.email,
           display_name: u.display_name,
-          avatar: u.avatar,
           is_admin: ADMIN_EMAILS.includes(String(u.email || "").toLowerCase())
         }
       });
     }
 
     if (path === "/api/profile" && request.method === "POST") {
-      if (!env.DB) return jsonRes({ ok: false }, 500);
       const u = await getAuthUser(request, env.DB);
       if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
       let b;
@@ -1063,9 +1135,8 @@ export default {
       return jsonRes({ ok: true, display_name: nm });
     }
 
-    /* Search Users by Name or Gmail */
+    /* 4. Search Users & Direct Messages */
     if (path === "/api/dm/users" && request.method === "GET") {
-      if (!env.DB) return jsonRes({ ok: false }, 500);
       const u = await getAuthUser(request, env.DB);
       if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
       const q = String(url.searchParams.get("q") || "").trim();
@@ -1073,27 +1144,22 @@ export default {
       if (q) {
         const like = `%${q}%`;
         res = await env.DB.prepare(
-          "SELECT id, display_name, email, avatar FROM auth_users WHERE id != ? AND (display_name LIKE ? OR email LIKE ?) ORDER BY display_name ASC LIMIT 40"
+          "SELECT id, display_name, email FROM auth_users WHERE id != ? AND (display_name LIKE ? OR email LIKE ?) ORDER BY display_name ASC LIMIT 40"
         ).bind(u.id, like, like).all();
       } else {
         res = await env.DB.prepare(
-          "SELECT id, display_name, email, avatar FROM auth_users WHERE id != ? ORDER BY id DESC LIMIT 40"
+          "SELECT id, display_name, email FROM auth_users WHERE id != ? ORDER BY id DESC LIMIT 40"
         ).bind(u.id).all();
       }
       return jsonRes({ ok: true, users: res.results || [] });
     }
 
-    /* Private Conversations List */
     if (path === "/api/dm/conversations" && request.method === "GET") {
-      if (!env.DB) return jsonRes({ ok: false }, 500);
       const u = await getAuthUser(request, env.DB);
       if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
       const res = await env.DB.prepare(`
         SELECT
-          a.id,
-          a.display_name,
-          a.email,
-          a.avatar,
+          a.id, a.display_name, a.email,
           (SELECT content FROM dm_messages
            WHERE (sender_id = ? AND receiver_id = a.id) OR (sender_id = a.id AND receiver_id = ?)
            ORDER BY id DESC LIMIT 1) AS last_message,
@@ -1111,9 +1177,7 @@ export default {
       return jsonRes({ ok: true, conversations: res.results || [] });
     }
 
-    /* Get / Send Private Messages */
     if (path === "/api/dm/messages" && request.method === "GET") {
-      if (!env.DB) return jsonRes({ ok: false }, 500);
       const u = await getAuthUser(request, env.DB);
       if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
       const peerId = Number(url.searchParams.get("user_id") || 0);
@@ -1128,7 +1192,6 @@ export default {
     }
 
     if (path === "/api/dm/messages" && request.method === "POST") {
-      if (!env.DB) return jsonRes({ ok: false }, 500);
       const u = await getAuthUser(request, env.DB);
       if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
       let b;
@@ -1138,17 +1201,13 @@ export default {
       if (!receiverId || receiverId === u.id || !content) {
         return jsonRes({ ok: false, error: "پیغام یا ترلاسه کوونکی ناسم دی" }, 400);
       }
-      const target = await env.DB.prepare("SELECT id FROM auth_users WHERE id = ?").bind(receiverId).first();
-      if (!target) return jsonRes({ ok: false, error: "کاروونکی ونه موندل شو" }, 404);
       const now = new Date().toISOString();
       await env.DB.prepare("INSERT INTO dm_messages (sender_id, receiver_id, content, created_at) VALUES (?, ?, ?, ?)")
         .bind(u.id, receiverId, content, now).run();
       return jsonRes({ ok: true });
     }
 
-    /* Admin View All Private Messages */
     if (path === "/api/admin/dm-messages" && request.method === "GET") {
-      if (!env.DB) return jsonRes({ ok: false }, 500);
       const u = await getAuthUser(request, env.DB);
       if (!u || !ADMIN_EMAILS.includes(String(u.email || "").toLowerCase())) {
         return jsonRes({ ok: false, error: "یوازې ادمین ته اجازه شته" }, 403);
@@ -1166,59 +1225,7 @@ export default {
       return jsonRes({ ok: true, messages: res.results || [] });
     }
 
-    /* Legacy / Existing Routes */
-    if (path.startsWith("/msg-img/")) {
-      const id = parseInt(path.slice(9), 10);
-      const mdb = env.MSG_DB;
-      if (!id || !mdb) return new Response("Not found", { status: 404 });
-      const row = await mdb.prepare("SELECT data FROM msg_images WHERE id = ?").bind(id).first();
-      if (!row) return new Response("Not found", { status: 404 });
-      const bin = atob(row.data);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new Response(bytes, {
-        headers: {
-          "content-type": "image/jpeg",
-          "cache-control": "public, max-age=31536000, immutable",
-        },
-      });
-    }
-
-    if (path === "/api/messages" && request.method === "GET") {
-      const mdb = env.MSG_DB;
-      if (!mdb) return Response.json([]);
-      const { results } = await mdb.prepare(
-        "SELECT id, sender, body, image_id, created_at FROM messages ORDER BY id DESC LIMIT 80"
-      ).all();
-      return Response.json((results || []).reverse());
-    }
-
-    if (path === "/api/messages" && request.method === "POST") {
-      const mdb = env.MSG_DB;
-      if (!mdb) return Response.json({ ok: false, error: "MSG_DB وصل نه دی" }, { status: 500 });
-      let b;
-      try { b = await request.json(); } catch (e) { return Response.json({ ok: false, error: "تېروتنه" }, { status: 400 }); }
-      const sender = String(b.sender || "").trim().slice(0, 60);
-      const body = String(b.body || "").trim().slice(0, 2000);
-      if (!sender) return Response.json({ ok: false, error: "نوم ولیکئ" }, { status: 400 });
-      if (!body && !b.image) return Response.json({ ok: false, error: "پیغام یا عکس ولېږئ" }, { status: 400 });
-      let imageId = null;
-      if (b.image) {
-        const prefix = "data:image/jpeg;base64,";
-        if (typeof b.image !== "string" || !b.image.startsWith(prefix) || b.image.length > 1200000) {
-          return Response.json({ ok: false, error: "عکس ډېر لوی دی" }, { status: 400 });
-        }
-        const r = await mdb.prepare("INSERT INTO msg_images (data) VALUES (?)")
-          .bind(b.image.slice(prefix.length))
-          .run();
-        imageId = r.meta.last_row_id;
-      }
-      await mdb.prepare("INSERT INTO messages (sender, body, image_id) VALUES (?, ?, ?)")
-        .bind(sender, body, imageId)
-        .run();
-      return Response.json({ ok: true });
-    }
-
+    /* Existing Posts & AI Routes */
     if (path.startsWith("/img/")) {
       const id = parseInt(path.slice(5), 10);
       if (!id) return new Response("Not found", { status: 404 });
@@ -1228,10 +1235,7 @@ export default {
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       return new Response(bytes, {
-        headers: {
-          "content-type": "image/jpeg",
-          "cache-control": "public, max-age=31536000, immutable",
-        },
+        headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=31536000, immutable" },
       });
     }
 
@@ -1249,23 +1253,19 @@ export default {
       }
       const title = (b.title || "").trim();
       const body = (b.body || "").trim();
-      if (!title || !body) {
-        return Response.json({ ok: false, error: "سرلیک او متن ولیکئ" }, { status: 400 });
-      }
+      if (!title || !body) return Response.json({ ok: false, error: "سرلیک او متن ولیکئ" }, { status: 400 });
       let imageId = null;
       if (b.image) {
         const prefix = "data:image/jpeg;base64,";
         if (typeof b.image !== "string" || !b.image.startsWith(prefix) || b.image.length > 1200000) {
-          return Response.json({ ok: false, error: "عکس ډېر لوی دی یا بڼه یې سمه نه ده" }, { status: 400 });
+          return Response.json({ ok: false, error: "عکس ډېر لوی دی" }, { status: 400 });
         }
         const r = await env.DB.prepare("INSERT INTO images (data) VALUES (?)")
-          .bind(b.image.slice(prefix.length))
-          .run();
+          .bind(b.image.slice(prefix.length)).run();
         imageId = r.meta.last_row_id;
       }
       await env.DB.prepare("INSERT INTO posts (title, body, category, image_id) VALUES (?, ?, ?, ?)")
-        .bind(title, body, (b.category || "").trim(), imageId)
-        .run();
+        .bind(title, body, (b.category || "").trim(), imageId).run();
       return Response.json({ ok: true });
     }
 
@@ -1285,6 +1285,6 @@ export default {
     if (path === "/api/ai" && request.method === "POST") return handleAI(request, env);
 
     if (path === "/admin") return html(ADMIN);
-    return html(renderPAGE(env.GOOGLE_CLIENT_ID || ""));
+    return html(PAGE);
   },
 }; 
