@@ -129,14 +129,14 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 .date{color:#6b7280;font-size:12px}
 .wrap{padding:0 12px}
 #ov{display:none;position:fixed;inset:0;background:#0007;z-index:30}
-.dr{position:fixed;top:0;right:-85%;width:75%;max-width:300px;height:100%;background:#fff;z-index:40;transition:right .25s;padding:16px;box-sizing:border-box;box-shadow:-2px 0 10px #0004;overflow:auto}
+.dr{position:fixed;top:0;right:-85%;width:75%;max-width:300px;height:100%;background:var(--a);color:#fff;z-index:40;transition:right .25s,background .25s;padding:16px;box-sizing:border-box;box-shadow:-2px 0 10px #0004;overflow:auto}
 .dr.open{right:0}
-.dr h2{margin:0 0 12px;color:var(--a)}
-.dr a,.dr button.it{display:block;width:100%;text-align:right;background:#f1f5f9;color:#111827;border:0;border-radius:10px;padding:14px;margin:8px 0;font-size:16px;text-decoration:none;box-sizing:border-box}
-.dr button.on{background:var(--al);color:var(--a)}
+.dr h2{margin:0 0 12px;color:#fff}
+.dr a,.dr button.it{display:block;width:100%;text-align:right;background:#ffffff24;color:#fff;border:1px solid #ffffff38;border-radius:10px;padding:14px;margin:8px 0;font-size:16px;text-decoration:none;box-sizing:border-box}
+.dr button.on{background:#fff;color:var(--a);font-weight:bold}
 #adr{background:#1e293b;color:#e5e7eb}
 #adr h2{color:#fff}
-#adr button.it,#adr a{background:#273449;color:#e5e7eb}
+#adr button.it,#adr a{background:#273449;color:#e5e7eb;border-color:#334155}
 #adr button.on{background:var(--a);color:#fff}
 .full-sec{display:none;position:fixed;inset:0;z-index:20;flex-direction:column}
 #ai{background:#0f172a;color:#e5e7eb}
@@ -167,7 +167,8 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 
 <nav class="dr" id="dr">
   <h2>مینو</h2>
-  <button class="it" data-s="home">🏗️ د بیارغونې نشرات</button>
+  <button class="it on" data-s="home">🏗️ د بیارغونې نشرات</button>
+  <button class="it" data-s="pol">🏛️ سیاسي پرمختګونه</button>
   <button class="it" data-s="ai">🤖 Turab Erfan AI</button>
   <button class="it" data-s="msg">💬 مسینجر</button>
   <a href="https://wa.me/93777179674?text=%D8%B3%D9%84%D8%A7%D9%85" target="_blank">📞 د سپورټ ټیم سره رابطه</a>
@@ -179,6 +180,11 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
   <div id="offline" style="display:none;background:#fef3c7;color:#92400e;padding:8px;text-align:center;font-size:14px">آفلاین یاست؛ ساتل شوي پوسټونه ښکاري</div>
   <div id="list"></div>
 </main>
+
+<section id="pol" class="full-sec" style="background:#f7f8fc">
+  <div class="ftop" style="background:var(--a)"><button class="mb" id="mb4">☰</button><b>سیاسي پرمختګونه</b><button class="mb" id="home3" style="font-size:16px">🏠</button></div>
+  <div id="pol-list" style="flex:1;overflow:auto;padding-bottom:20px"></div>
+</section>
 
 <section id="msg" class="full-sec" style="background:#f7f8fc">
   <div class="ftop" style="background:var(--a)"><button class="mb" id="mb2">☰</button><b>مسینجر</b></div>
@@ -218,10 +224,10 @@ function $(i){return document.getElementById(i);}
 var dr=$('dr'),adr=$('adr'),ov=$('ov');
 function closeM(){dr.classList.remove('open');adr.classList.remove('open');ov.style.display='none';}
 function openM(d){d.classList.add('open');ov.style.display='block';}
-$('mb').onclick=$('mb2').onclick=function(){openM(dr);};
+$('mb').onclick=$('mb2').onclick=$('mb4').onclick=function(){openM(dr);};
 $('mb3').onclick=function(){openM(adr);};
 ov.onclick=closeM;
-$('home2').onclick=function(){go('home');};
+$('home2').onclick=$('home3').onclick=function(){go('home');};
 
 /* colors */
 var COLS=[['#0f766e','#ccfbf1'],['#2563eb','#dbeafe'],['#7c3aed','#ede9fe'],['#db2777','#fce7f3'],['#ea580c','#ffedd5'],['#16a34a','#dcfce7'],['#dc2626','#fee2e2']];
@@ -239,10 +245,15 @@ applyCol();
 /* navigation */
 function go(s){
   $('home').style.display=(s==='home')?'block':'none';
+  $('pol').style.display=(s==='pol')?'flex':'none';
   $('msg').style.display=(s==='msg')?'flex':'none';
   $('ai').style.display=(s==='ai')?'flex':'none';
   document.body.className=(s==='home')?'':'full';
+  Array.prototype.forEach.call(dr.querySelectorAll('button[data-s]'),function(b){
+    b.className='it'+(b.getAttribute('data-s')===s?' on':'');
+  });
   closeM();window.scrollTo(0,0);
+  if(s==='pol')renderPol();
   if(s==='ai')render();
 }
 Array.prototype.forEach.call(document.querySelectorAll('button[data-s]'),function(b){
@@ -322,22 +333,33 @@ $('txt').addEventListener('keydown',function(e){if(e.key==='Enter')send();});
 setMode('chat');
 
 /* posts */
+function buildCard(p){
+  var d=document.createElement('div');d.className='card';
+  if(p.category){var s=document.createElement('span');s.className='tag';s.textContent=p.category;d.appendChild(s);}
+  var h=document.createElement('h3');h.textContent=p.title;d.appendChild(h);
+  if(p.image_id){
+    var a=document.createElement('a');a.href='/img/'+p.image_id;a.target='_blank';
+    var im=document.createElement('img');im.className='pic';im.loading='lazy';im.src='/img/'+p.image_id;
+    a.appendChild(im);d.appendChild(a);
+  }
+  var t=document.createElement('p');t.textContent=p.body;t.style.whiteSpace='pre-wrap';
+  var m=document.createElement('div');m.className='date';m.textContent=(p.created_at||'').slice(0,10);
+  d.appendChild(t);d.appendChild(m);
+  return d;
+}
 function show(items){
   var list=$('list');list.innerHTML='';
   if(!items.length){list.innerHTML='<div class="card">پوسټ نشته.</div>';return;}
-  items.forEach(function(p){
-    var d=document.createElement('div');d.className='card';
-    if(p.category){var s=document.createElement('span');s.className='tag';s.textContent=p.category;d.appendChild(s);}
-    var h=document.createElement('h3');h.textContent=p.title;d.appendChild(h);
-    if(p.image_id){
-      var a=document.createElement('a');a.href='/img/'+p.image_id;a.target='_blank';
-      var im=document.createElement('img');im.className='pic';im.loading='lazy';im.src='/img/'+p.image_id;
-      a.appendChild(im);d.appendChild(a);
-    }
-    var t=document.createElement('p');t.textContent=p.body;t.style.whiteSpace='pre-wrap';
-    var m=document.createElement('div');m.className='date';m.textContent=(p.created_at||'').slice(0,10);
-    d.appendChild(t);d.appendChild(m);list.appendChild(d);
+  items.forEach(function(p){list.appendChild(buildCard(p));});
+}
+function renderPol(){
+  var box=$('pol-list');box.innerHTML='';
+  var items=all.filter(function(p){
+    var c=(p.category||'').trim();
+    return c.indexOf('سیاس')>-1 || c.toLowerCase().indexOf('pol')>-1;
   });
+  if(!items.length){box.innerHTML='<div class="card">د سیاسي پرمختګونو پوسټ لا نشته.</div>';return;}
+  items.forEach(function(p){box.appendChild(buildCard(p));});
 }
 function prefetchImages(items){
   if(!('caches' in window)) return;
@@ -353,9 +375,10 @@ function loadPosts(){
   fetch('/api/posts').then(function(r){if(!r.ok) throw new Error('bad');return r.json();}).then(function(x){
     all=x;try{localStorage.setItem('posts_cache',JSON.stringify(x));}catch(e){}
     $('offline').style.display='none';show(all);prefetchImages(x);
+    if($('pol').style.display==='flex')renderPol();
   }).catch(function(){
     var saved=null;try{saved=JSON.parse(localStorage.getItem('posts_cache')||'null');}catch(e){}
-    if(saved&&saved.length){all=saved;show(all);$('offline').style.display='block';}
+    if(saved&&saved.length){all=saved;show(all);$('offline').style.display='block';if($('pol').style.display==='flex')renderPol();}
     else{$('list').innerHTML='<div class="card">انټرنیټ نشته. لومړی یو ځل د انټرنیټ سره اپ خلاص کړئ.</div>';}
   });
 }
@@ -394,7 +417,7 @@ button.gray{background:#6b7280;padding:8px 14px;font-size:14px}
 <div class="card">
 <input id="key" type="password" placeholder="پټنوم">
 <input id="title" placeholder="سرلیک">
-<input id="cat" placeholder="کټګوري (ساینس، سپورټ، هنر...)">
+<input id="cat" placeholder="کټګوري (سیاسي، ساینس، سپورټ، هنر...)">
 <textarea id="body" placeholder="متن"></textarea>
 <input id="file" type="file" accept="image/*">
 <img id="prev" alt="">
@@ -587,4 +610,4 @@ export default {
     if (path === "/admin") return html(ADMIN);
     return html(PAGE);
   },
-};
+}; 
