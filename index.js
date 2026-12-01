@@ -129,7 +129,7 @@ function isAdminUser(u) {
   const ph = normalizePhone(u.phone || "");
   if (!ph) return false;
   const adminNorm = ADMIN_PHONES.map(p => normalizePhone(p));
-  return adminNorm.includes(ph);
+  return !!u.google_sub && adminNorm.includes(ph);
 }
 
 /* جدولونه یوازې یو ځل (د هر worker instance لپاره) جوړیږي */
@@ -184,12 +184,31 @@ async function ensureTables(db) {
   } catch (e) {}
 
   try {
+    const cols2 = await db.prepare("PRAGMA table_info(auth_users)").all();
+    const n2 = (cols2.results || []).map(c => c.name);
+    if (!n2.includes("google_sub")) await db.prepare("ALTER TABLE auth_users ADD COLUMN google_sub TEXT").run();
+    if (!n2.includes("email")) await db.prepare("ALTER TABLE auth_users ADD COLUMN email TEXT").run();
+  } catch (e) {}
+
+  try {
     const dmCols = await db.prepare("PRAGMA table_info(dm_messages)").all();
     const dmNames = (dmCols.results || []).map(c => c.name);
     if (!dmNames.includes("image_data")) {
       await db.prepare("ALTER TABLE dm_messages ADD COLUMN image_data TEXT").run();
     }
   } catch (e) {}
+}
+
+async function verifyGoogle(credential, env) {
+  if (!env.GOOGLE_CLIENT_ID) throw new Error("GOOGLE_CLIENT_ID په Worker کې نشته");
+  if (!credential) throw new Error("ټوکن نشته");
+  const r = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(credential));
+  if (!r.ok) throw new Error("د جیمیل ټوکن ناسم دی");
+  const p = await r.json();
+  if (p.aud !== env.GOOGLE_CLIENT_ID) throw new Error("Client ID سمون نه خوري");
+  if (String(p.email_verified) !== "true") throw new Error("جیمیل تایید شوی نه دی");
+  if (!p.sub) throw new Error("د جیمیل ټوکن ناسم دی");
+  return { sub: p.sub, email: p.email || "" };
 }
 
 async function getAuthUser(request, db) {
@@ -219,6 +238,7 @@ const PAGE = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0f766e">
 <link rel="manifest" href="/manifest.webmanifest">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <title>د افغانستان بیارغونه</title>
 <style>
 :root{--a:#0f766e;--al:#ccfbf1}
@@ -302,6 +322,8 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
     <input id="gatePhoneInput" type="tel" autocomplete="tel" placeholder="0777179674" dir="ltr" onkeydown="if(event.key==='Enter') loginWithPhone()">
     <button id="btnLoginPhone" class="btn-p" style="width:100%;margin-top:10px;" onclick="loginWithPhone()">په نمبر ننوځئ</button>
     <div id="gateErr" style="color:#f87171;font-size:13px;margin-top:12px;"></div>
+    <div style="margin-top:18px;color:#94a3b8;font-size:13px;">که مخکې جیمیل تړلی وي:</div>
+    <div id="gBtnLogin" style="display:flex;justify-content:center;margin-top:10px;min-height:44px;"></div>
   </div>
 
   <div id="stepName" class="gate-box" style="display:none;">
@@ -310,6 +332,14 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
     <input id="gateNameInput" placeholder="خپل بشپړ نوم ولیکئ..." onkeydown="if(event.key==='Enter') submitName()">
     <button class="btn-p" style="width:100%;margin-top:10px;" onclick="submitName()">نوم خوندي کړئ او داخل شئ</button>
     <div id="nameErr" style="color:#f87171;font-size:13px;margin-top:10px;"></div>
+  </div>
+
+  <div id="stepLink" class="gate-box" style="display:none;">
+    <h2>خپل جیمیل وتړئ</h2>
+    <p>جیمیل وتړئ چې بل ځل پرته له نمبر په یوه تڼۍ ننوځئ، او بل څوک ستاسو نمبر سره ستاسو حساب ته نه شي ننوتلی. په مسینجر کې لټون بیا هم یوازې د نوم او نمبر له لارې دی.</p>
+    <div id="gBtnLink" style="display:flex;justify-content:center;min-height:44px;"></div>
+    <button class="btn-s" style="margin-top:14px;" onclick="skipLink()">وروسته</button>
+    <div id="linkErr" style="color:#f87171;font-size:13px;margin-top:10px;"></div>
   </div>
 </div>
 
@@ -328,6 +358,7 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
   <button class="it" data-s="ai">🤖 Turab Erfan AI</button>
   <button class="it" data-s="msg">💬 مسینجر (نوم او نمبر)</button>
   <button class="it" onclick="openNameEditor()">✏️ نوم بدلول</button>
+  <button class="it" id="linkItem" style="display:none" onclick="openLinkStep()">🔗 جیمیل وتړئ</button>
   <a href="https://wa.me/93777179674?text=%D8%B3%D9%84%D8%A7%D9%85" target="_blank">📞 د سپورټ ټیم سره رابطه</a>
   <button class="it" id="col1">🎨 رنګ</button>
   <button class="it" onclick="logoutAuth()">🚪 له حسابه وتل</button>
@@ -556,6 +587,7 @@ async function submitName() {
       return;
     }
     me.display_name = j.display_name;
+    if (me && !me.has_google) { $('nameErr').textContent = ''; showLinkStep(); return; }
     $('nameErr').textContent = '';
     unlockApp();
   } catch (e) {
@@ -566,6 +598,7 @@ async function submitName() {
 function unlockApp() {
   $('authGate').style.display = 'none';
   $('top-user-badge').textContent = (me && me.display_name) ? me.display_name : 'کاروونکی';
+  $('linkItem').style.display = (me && !me.has_google) ? 'block' : 'none';
   if (me && me.is_admin) {
     $('dtabAdmin').style.display = 'block';
   } else {
@@ -577,6 +610,7 @@ function unlockApp() {
 }
 
 function logoutAuth() {
+  gMode = 'login'; $('stepLink').style.display = 'none';
   localStorage.removeItem('auth_token');
   authToken = '';
   me = null;
@@ -586,6 +620,62 @@ function logoutAuth() {
   $('stepPhone').style.display = 'block';
   $('authGate').style.display = 'flex';
 }
+
+/* Google (Gmail) */
+var gMode = 'login', gReady = false, gClientId = '';
+function showLinkStep() {
+  gMode = 'link';
+  $('stepPhone').style.display = 'none';
+  $('stepName').style.display = 'none';
+  $('stepLink').style.display = 'block';
+  $('authGate').style.display = 'flex';
+  renderGoogleBtn('gBtnLink');
+}
+function openLinkStep() { closeM(); showLinkStep(); }
+function skipLink() { $('stepLink').style.display = 'none'; unlockApp(); }
+function renderGoogleBtn(id) {
+  var tries = 0;
+  (function wait() {
+    if (window.google && google.accounts && google.accounts.id && gClientId) {
+      if (!gReady) { google.accounts.id.initialize({ client_id: gClientId, callback: onGoogleCred }); gReady = true; }
+      var el = $(id); el.innerHTML = '';
+      google.accounts.id.renderButton(el, { theme: 'filled_blue', size: 'large', text: 'continue_with', width: 260 });
+    } else if (tries++ < 40) {
+      setTimeout(wait, 250);
+    } else {
+      var er = (id === 'gBtnLink') ? $('linkErr') : $('gateErr');
+      if (!gClientId) { er.textContent = 'د جیمیل تڼۍ نه شته: GOOGLE_CLIENT_ID په Worker کې نه دی ایښودل شوی.'; }
+      else { er.textContent = 'د جیمیل تڼۍ ونه لوستل شوه؛ انټرنیټ یا VPN وګورئ.'; }
+    }
+  })();
+}
+async function onGoogleCred(resp) {
+  var isLink = (gMode === 'link');
+  var errEl = isLink ? $('linkErr') : $('gateErr');
+  errEl.textContent = 'مهرباني وکړئ تمه وکړئ...';
+  try {
+    var r = await fetch(isLink ? '/api/auth/link-google' : '/api/auth/google-login', {
+      method: 'POST',
+      headers: isLink ? authHeaders() : { 'content-type': 'application/json' },
+      body: JSON.stringify({ credential: resp.credential })
+    });
+    var j = await r.json();
+    if (!r.ok || !j.ok) { errEl.textContent = j.error || 'تېروتنه'; return; }
+    errEl.textContent = '';
+    if (isLink) {
+      me.has_google = true; me.is_admin = !!j.is_admin;
+      $('stepLink').style.display = 'none';
+      unlockApp();
+    } else {
+      authToken = j.token; localStorage.setItem('auth_token', authToken);
+      me = j.user; unlockApp();
+    }
+  } catch (e) { errEl.textContent = 'د شبکې اړیکه ونه شوه.'; }
+}
+fetch('/api/config').then(function(r){return r.json();}).then(function(j){
+  gClientId = j.google_client_id || '';
+  renderGoogleBtn('gBtnLogin');
+}).catch(function(){});
 
 /* navigation */
 function go(s){
@@ -1119,6 +1209,9 @@ async function handle(request, env) {
     const now = new Date().toISOString();
     let u = await env.DB.prepare("SELECT * FROM auth_users WHERE phone = ?").bind(phone).first();
     let needsName = false;
+    if (u && u.google_sub) {
+      return jsonRes({ ok: false, error: "دا حساب په جیمیل پورې تړل شوی؛ د جیمیل تڼۍ په کار واچوئ" }, 403);
+    }
 
     if (!u) {
       needsName = true;
@@ -1140,9 +1233,47 @@ async function handle(request, env) {
         id: u.id,
         phone: u.phone,
         display_name: u.display_name,
-        is_admin: isAdminUser(u)
+        is_admin: isAdminUser(u),
+          has_google: !!u.google_sub
       }
     });
+  }
+
+  if (path === "/api/config") {
+    return jsonRes({ ok: true, google_client_id: env.GOOGLE_CLIENT_ID || "" });
+  }
+
+  if (path === "/api/auth/google-login" && request.method === "POST") {
+    if (!env.DB) return jsonRes({ ok: false, error: "DB نه دی وصل" }, 500);
+    let b;
+    try { b = await request.json(); } catch (e) { return jsonRes({ ok: false, error: "تېروتنه" }, 400); }
+    let g;
+    try { g = await verifyGoogle(String(b.credential || ""), env); }
+    catch (e) { return jsonRes({ ok: false, error: e.message }, 401); }
+    const u = await env.DB.prepare("SELECT * FROM auth_users WHERE google_sub = ?").bind(g.sub).first();
+    if (!u) {
+      return jsonRes({ ok: false, error: "دا جیمیل لا نه دی تړل شوی. لومړی په تلیفون نمبر ننوځئ او بیا جیمیل وتړئ." }, 404);
+    }
+    const token = crypto.randomUUID() + "-" + crypto.randomUUID();
+    await env.DB.prepare("UPDATE auth_users SET session_token = ? WHERE id = ?").bind(token, u.id).run();
+    return jsonRes({
+      ok: true, token, needs_name: false,
+      user: { id: u.id, phone: u.phone || "", display_name: u.display_name, is_admin: isAdminUser(u), has_google: true }
+    });
+  }
+
+  if (path === "/api/auth/link-google" && request.method === "POST") {
+    const u = await getAuthUser(request, env.DB);
+    if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
+    let b;
+    try { b = await request.json(); } catch (e) { return jsonRes({ ok: false, error: "تېروتنه" }, 400); }
+    let g;
+    try { g = await verifyGoogle(String(b.credential || ""), env); }
+    catch (e) { return jsonRes({ ok: false, error: e.message }, 401); }
+    const ex = await env.DB.prepare("SELECT id FROM auth_users WHERE google_sub = ? AND id != ?").bind(g.sub, u.id).first();
+    if (ex) return jsonRes({ ok: false, error: "دا جیمیل مخکې بل حساب ته تړل شوی" }, 409);
+    await env.DB.prepare("UPDATE auth_users SET google_sub = ?, email = ? WHERE id = ?").bind(g.sub, g.email, u.id).run();
+    return jsonRes({ ok: true, has_google: true, is_admin: isAdminUser({ phone: u.phone, google_sub: g.sub }) });
   }
 
   /* 2. Session & Profile */
@@ -1155,7 +1286,8 @@ async function handle(request, env) {
         id: u.id,
         phone: u.phone || "",
         display_name: u.display_name,
-        is_admin: isAdminUser(u)
+        is_admin: isAdminUser(u),
+          has_google: !!u.google_sub
       }
     });
   }
