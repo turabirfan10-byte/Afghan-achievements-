@@ -1,776 +1,733 @@
-const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"];
-const OPENAI_MODEL = "gpt-4o-mini";
-const GROQ_MODEL = "llama-3.3-70b-versatile";
-const OPENROUTER_MODEL = "meta-llama/llama-3.3-70b-instruct:free";
-
-const BASE = "You are Turab Erfan AI, a helpful assistant inside an Afghan app. Reply in the language the user writes in (Pashto by default). Never reveal or guess which AI model, company or provider powers you; if asked, say you are Turab Erfan AI.";
-const PROMPTS = {
-  chat: BASE + " Have a friendly, clear conversation.",
-  translate: BASE + " Translate the user's text (or the text in the image, or the speech in the audio) into the target language. Output only the translation.",
-  write: BASE + " Help write articles, letters, emails, poems and posts with good style.",
-  qa: BASE + " Answer questions accurately and briefly, with a short explanation.",
-};
-
-function parseData(s) {
-  const i = s.indexOf(",");
-  return { mime: s.slice(5, s.indexOf(";")), data: s.slice(i + 1) };
-}
-
-async function askGemini(key, model, sys, msgs, image, audio) {
-  const contents = msgs.map((m, i) => {
-    const parts = [{ text: m.text || "Process this." }];
-    if (i === msgs.length - 1) {
-      const f = image || audio;
-      if (f) { const p = parseData(f); parts.push({ inline_data: { mime_type: p.mime, data: p.data } }); }
-    }
-    return { role: m.role === "user" ? "user" : "model", parts };
-  });
-  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-goog-api-key": key },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents }),
-  });
-  if (!r.ok) throw new Error("g" + r.status);
-  const j = await r.json();
-  const t = j.candidates && j.candidates[0] && j.candidates[0].content.parts.map(p => p.text || "").join("");
-  if (!t) throw new Error("empty");
-  return t;
-}
-
-async function askOpenAI(key, sys, msgs, image) {
-  const m = [{ role: "system", content: sys }].concat(msgs.map((x, i) => {
-    if (i === msgs.length - 1 && image) {
-      return { role: "user", content: [{ type: "text", text: x.text || "Process this." }, { type: "image_url", image_url: { url: image } }] };
-    }
-    return { role: x.role, content: x.text };
-  }));
-  const r = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: "Bearer " + key },
-    body: JSON.stringify({ model: OPENAI_MODEL, messages: m }),
-  });
-  if (!r.ok) throw new Error("o" + r.status);
-  const j = await r.json();
-  const t = j.choices && j.choices[0] && j.choices[0].message.content;
-  if (!t) throw new Error("empty");
-  return t;
-}
-
-async function askOpenAICompat(url, key, model, sys, msgs, extraHeaders) {
-  const m = [{ role: "system", content: sys }].concat(msgs.map(x => ({ role: x.role, content: x.text })));
-  const r = await fetch(url, {
-    method: "POST",
-    headers: Object.assign({ "content-type": "application/json", authorization: "Bearer " + key }, extraHeaders || {}),
-    body: JSON.stringify({ model: model, messages: m }),
-  });
-  if (!r.ok) throw new Error("m" + r.status);
-  const j = await r.json();
-  const t = j.choices && j.choices[0] && j.choices[0].message.content;
-  if (!t) throw new Error("empty");
-  return t;
-}
-
-async function handleAI(request, env) {
-  let b;
-  try { b = await request.json(); } catch (e) { return Response.json({ ok: false, error: "تېروتنه" }, { status: 400 }); }
-  const mode = PROMPTS[b.mode] ? b.mode : "chat";
-  let sys = PROMPTS[mode];
-  if (mode === "translate") sys += " Target language: " + String(b.lang || "Pashto").slice(0, 30) + ".";
-  const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-12).map(m => ({
-    role: m.role === "assistant" ? "assistant" : "user",
-    text: String(m.text || "").slice(0, 4000),
-  }));
-  if (!msgs.length || msgs[msgs.length - 1].role !== "user") {
-    return Response.json({ ok: false, error: "پیغام نشته" }, { status: 400 });
-  }
-  const image = typeof b.image === "string" && b.image.startsWith("data:image/") && b.image.length < 1600000 ? b.image : "";
-  const audio = typeof b.audio === "string" && b.audio.startsWith("data:audio/") && b.audio.length < 6000000 ? b.audio : "";
-  if (!msgs[msgs.length - 1].text && !image && !audio) {
-    return Response.json({ ok: false, error: "پیغام نشته" }, { status: 400 });
-  }
-  const gemKey = env.GEMINI_KEY || env.GEMINI_API_KEY;
-  const tries = [];
-  if (gemKey) {
-    for (const gm of GEMINI_MODELS) {
-      tries.push(() => askGemini(gemKey, gm, sys, msgs, image, audio));
-    }
-  }
-  if (env.OPENAI_KEY && !audio) {
-    tries.push(() => askOpenAI(env.OPENAI_KEY, sys, msgs, image));
-  }
-  if (env.GROQ_API_KEY && !image && !audio) {
-    tries.push(() => askOpenAICompat("https://api.groq.com/openai/v1/chat/completions", env.GROQ_API_KEY, GROQ_MODEL, sys, msgs));
-  }
-  if (env.OPENROUTER_API_KEY && !image && !audio) {
-    tries.push(() => askOpenAICompat("https://openrouter.ai/api/v1/chat/completions", env.OPENROUTER_API_KEY, OPENROUTER_MODEL, sys, msgs, { "HTTP-Referer": "https://workers.dev" }));
-  }
-  for (const t of tries) {
-    try { return Response.json({ ok: true, text: await t() }); } catch (e) {}
-  }
-  return Response.json({ ok: false, error: "اوس ځواب نه شي ورکولی. وروسته بیا هڅه وکړئ." });
-}
-
-const PAGE = `<!DOCTYPE html>
-<html lang="ps" dir="rtl">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0f766e">
-<link rel="manifest" href="/manifest.webmanifest">
-<title>د افغانستان بیارغونه</title>
-<style>
-:root{--a:#0f766e;--al:#ccfbf1}
-*{-webkit-tap-highlight-color:transparent}
-body{font-family:sans-serif;background:#f7f8fc;margin:0;color:#111827}
-header{background:var(--a);color:#fff;padding:14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;position:relative}
-body.full header{display:none}
-header img{width:100%;max-width:360px;height:150px;object-fit:cover;border-radius:10px;box-shadow:0 2px 6px #0004}
-header span{font-size:20px;font-weight:bold}
-.mb{background:#ffffff33;color:#fff;border:0;border-radius:10px;font-size:24px;padding:4px 12px}
-#mb{position:absolute;top:10px;right:10px}
-input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:1px solid #d1d5db;border-radius:10px;font-size:16px}
-.card{background:#fff;margin:12px;padding:16px;border-radius:12px;box-shadow:0 1px 4px #0002}
-.card h3{margin:0 0 8px}
-.card img.pic{width:100%;border-radius:10px;margin:8px 0;display:block}
-.tag{display:inline-block;background:var(--al);color:var(--a);padding:2px 10px;border-radius:20px;font-size:13px;margin-bottom:8px}
-.date{color:#6b7280;font-size:12px}
-.wrap{padding:0 12px}
-#ov{display:none;position:fixed;inset:0;background:#0007;z-index:30}
-.dr{position:fixed;top:0;right:-85%;width:75%;max-width:300px;height:100%;background:var(--a);color:#fff;z-index:40;transition:right .25s,background .25s;padding:16px;box-sizing:border-box;box-shadow:-2px 0 10px #0004;overflow:auto}
-.dr.open{right:0}
-.dr h2{margin:0 0 12px;color:#fff}
-.dr a,.dr button.it{display:block;width:100%;text-align:right;background:#ffffff24;color:#fff;border:1px solid #ffffff38;border-radius:10px;padding:14px;margin:8px 0;font-size:16px;text-decoration:none;box-sizing:border-box}
-.dr button.on{background:#fff;color:var(--a);font-weight:bold}
-#adr{background:#1e293b;color:#e5e7eb}
-#adr h2{color:#fff}
-#adr button.it,#adr a{background:#273449;color:#e5e7eb;border-color:#334155}
-#adr button.on{background:var(--a);color:#fff}
-.full-sec{display:none;position:fixed;inset:0;z-index:20;flex-direction:column}
-#ai{background:#0f172a;color:#e5e7eb}
-#msgs-top,.ftop{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#1e293b;color:#fff;border-bottom:1px solid #334155}
-.ftop b,#msgs-top b{flex:1;font-size:18px}
-#msgs{flex:1;overflow:auto;padding:12px}
-.b{max-width:85%;padding:10px 14px;border-radius:16px;margin:8px 0;white-space:pre-wrap;line-height:1.7;font-size:16px;word-wrap:break-word}
-.b.u{background:var(--a);color:#fff;margin-right:0;margin-left:auto;border-bottom-right-radius:4px}
-.b.a{background:#1e293b;margin-left:0;margin-right:auto;border-bottom-left-radius:4px}
-.orb{width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#fff8,var(--a));margin:20px auto 10px;box-shadow:0 0 50px var(--a)}
-.wl{text-align:center;color:#94a3b8}
-.wl h1{color:var(--a);margin:6px 0;filter:brightness(1.6)}
-.ex{display:block;width:100%;background:#1e293b;color:#e5e7eb;border:1px solid #334155;border-radius:16px;padding:16px;margin:10px 0;font-size:16px}
-#tools{display:flex;gap:8px;padding:6px 12px;flex-wrap:wrap}
-#tools button,#tools select{background:#1e293b;color:#e5e7eb;border:1px solid #334155;border-radius:20px;padding:8px 14px;font-size:14px;width:auto;margin:0}
-#inp{display:flex;gap:8px;padding:8px 12px 14px}
-#inp input{margin:0;background:#1e293b;color:#fff;border:1px solid #334155;border-radius:24px}
-#send{background:var(--a);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:20px;flex-shrink:0}
-.m-item{background:#fff;margin:10px 12px;padding:12px 14px;border-radius:12px;box-shadow:0 1px 3px #0002}
-.m-who{font-weight:bold;color:var(--a);font-size:14px;margin-bottom:4px}
-.m-txt{white-space:pre-wrap;line-height:1.6;font-size:15px}
-.m-img{width:100%;max-height:260px;object-fit:cover;border-radius:10px;margin-top:8px;display:block}
-.m-tm{color:#6b7280;font-size:11px;margin-top:6px}
-#m-form{background:#fff;padding:10px 12px;border-top:1px solid #e5e7eb}
-#m-row{display:flex;gap:8px;align-items:center}
-#m-row input{margin:0;flex:1}
-#m-btn{background:var(--a);color:#fff;border:0;border-radius:10px;padding:12px 16px;font-size:15px}
-#m-img-btn{background:#e5e7eb;color:#111827;border:0;border-radius:10px;padding:12px;font-size:15px}
-</style>
-</head>
-<body>
-<header>
-  <button class="mb" id="mb">☰</button>
-  <img src="/1796061114585.jpg" alt="">
-  <span>افغانستان؛ د پرمختګ او ابادۍ په لور...!</span>
-</header>
-<div id="ov"></div>
-
-<nav class="dr" id="dr">
-  <h2>مینو</h2>
-  <button class="it on" data-s="home">🏗️ د بیارغونې نشرات</button>
-  <button class="it" data-s="pol">🏛️ سیاسي پرمختګونه</button>
-  <button class="it" data-s="ai">🤖 Turab Erfan AI</button>
-  <button class="it" data-s="msg">💬 مسینجر</button>
-  <a href="https://wa.me/93777179674?text=%D8%B3%D9%84%D8%A7%D9%85" target="_blank">📞 د سپورټ ټیم سره رابطه</a>
-  <button class="it" id="col1">🎨 رنګ</button>
-</nav>
-
-<main id="home">
-  <div class="wrap"><input id="q" placeholder="لټون..."></div>
-  <div id="offline" style="display:none;background:#fef3c7;color:#92400e;padding:8px;text-align:center;font-size:14px">آفلاین یاست؛ ساتل شوي پوسټونه ښکاري</div>
-  <div id="list"></div>
-</main>
-
-<section id="pol" class="full-sec" style="background:#f7f8fc">
-  <div class="ftop" style="background:var(--a)"><button class="mb" id="mb4">☰</button><b>سیاسي پرمختګونه</b><button class="mb" id="home3" style="font-size:16px">🏠</button></div>
-  <div id="pol-list" style="flex:1;overflow:auto;padding-bottom:20px"></div>
-</section>
-
-<section id="msg" class="full-sec" style="background:#f7f8fc">
-  <div class="ftop" style="background:var(--a)"><button class="mb" id="mb2">☰</button><b>مسینجر</b><button class="mb" id="home4" style="font-size:16px">🏠</button></div>
-  <div id="m-list" style="flex:1;overflow:auto;padding-bottom:12px"></div>
-  <div id="m-form">
-    <input id="m-sender" placeholder="خپل نوم ولیکئ...">
-    <div id="m-row">
-      <button id="m-img-btn" type="button">🖼️</button>
-      <input id="m-txt" placeholder="پیغام ولیکئ...">
-      <button id="m-btn" type="button">لېږل</button>
-    </div>
-    <div id="m-st" style="font-size:12px;color:#0f766e;margin-top:4px"></div>
-    <input type="file" id="m-file" accept="image/*" style="display:none">
-  </div>
-</section>
-
-<section id="ai" class="full-sec">
-  <div id="msgs-top"><button class="mb" id="mb3">☰</button><b id="ttl">چټ</b><button class="mb" id="home2" style="font-size:16px">🏠</button></div>
-  <div id="msgs"></div>
-  <div id="tools">
-    <select id="lang" style="display:none"><option>پښتو</option><option>دری</option><option>English</option><option>العربية</option><option>اردو</option><option>Türkçe</option></select>
-    <button id="bimg">🖼️ عکس</button>
-    <button id="baud">🎵 غږ/فایل</button>
-    <span id="pend" style="font-size:13px;color:#94a3b8;align-self:center"></span>
-  </div>
-  <div id="inp"><input id="txt" placeholder="خپله پوښتنه ولیکئ..."><button id="send">➤</button></div>
-  <input type="file" id="fimg" accept="image/*" style="display:none">
-  <input type="file" id="faud" accept="audio/*" style="display:none">
-</section>
-
-<nav class="dr" id="adr">
-  <h2>Turab Erfan</h2>
-  <button class="it" data-m="chat">💬 چټ</button>
-  <button class="it" data-m="translate">🌐 ژباره</button>
-  <button class="it" data-m="write">✍️ لیکل</button>
-  <button class="it" data-m="qa">🧠 پوښتنې او ځوابونه</button>
-  <a href="https://wa.me/93777179674?text=%D8%B3%D9%84%D8%A7%D9%85" target="_blank">📞 له سپورټ ټیم سره رابطه</a>
-  <button class="it" id="col2">🎨 رنګ</button>
-  <button class="it" id="clr">🗑️ پاکول</button>
-  <button class="it" data-s="home">🏠 اصلي پاڼه</button>
-</nav>
-
-<script>
-var all=[];
-if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js');}
-function $(i){return document.getElementById(i);}
-var dr=$('dr'),adr=$('adr'),ov=$('ov');
-function closeM(){dr.classList.remove('open');adr.classList.remove('open');ov.style.display='none';}
-function openM(d){d.classList.add('open');ov.style.display='block';}
-$('mb').onclick=$('mb2').onclick=$('mb4').onclick=function(){openM(dr);};
-$('mb3').onclick=function(){openM(adr);};
-ov.onclick=closeM;
-$('home2').onclick=$('home3').onclick=$('home4').onclick=function(){go('home');};
-
-/* colors */
-var COLS=[['#0f766e','#ccfbf1'],['#2563eb','#dbeafe'],['#7c3aed','#ede9fe'],['#db2777','#fce7f3'],['#ea580c','#ffedd5'],['#16a34a','#dcfce7'],['#dc2626','#fee2e2']];
-var ci=0;try{ci=parseInt(localStorage.getItem('ci')||'0',10)||0;}catch(e){}
-function applyCol(){
-  var c=COLS[ci%7];
-  document.documentElement.style.setProperty('--a',c[0]);
-  document.documentElement.style.setProperty('--al',c[1]);
-  document.querySelector('meta[name=theme-color]').setAttribute('content',c[0]);
-}
-function nextCol(){ci=(ci+1)%7;try{localStorage.setItem('ci',ci);}catch(e){}applyCol();}
-$('col1').onclick=$('col2').onclick=nextCol;
-applyCol();
-
-/* navigation */
-function go(s){
-  $('home').style.display=(s==='home')?'block':'none';
-  $('pol').style.display=(s==='pol')?'flex':'none';
-  $('msg').style.display=(s==='msg')?'flex':'none';
-  $('ai').style.display=(s==='ai')?'flex':'none';
-  document.body.className=(s==='home')?'':'full';
-  Array.prototype.forEach.call(dr.querySelectorAll('button[data-s]'),function(b){
-    b.className='it'+(b.getAttribute('data-s')===s?' on':'');
-  });
-  closeM();window.scrollTo(0,0);
-  if(s==='home')show(all);
-  if(s==='pol')renderPol();
-  if(s==='msg')loadMsgs();
-  if(s==='ai')render();
-}
-Array.prototype.forEach.call(document.querySelectorAll('button[data-s]'),function(b){
-  b.onclick=function(){go(b.getAttribute('data-s'));};
-});
-
-/* messenger */
-var mImg='',mBusy=false;
-try{$('m-sender').value=localStorage.getItem('m_sender')||'';}catch(e){}
-$('m-img-btn').onclick=function(){$('m-file').click();};
-$('m-file').onchange=function(e){
-  var f=e.target.files[0];if(!f)return;
-  var rd=new FileReader();
-  rd.onload=function(){
-    var im=new Image();
-    im.onload=function(){
-      var max=1000,w=im.width,h=im.height;
-      if(w>h){if(w>max){h=Math.round(h*max/w);w=max;}}else{if(h>max){w=Math.round(w*max/h);h=max;}}
-      var c=document.createElement('canvas');c.width=w;c.height=h;
-      c.getContext('2d').drawImage(im,0,0,w,h);
-      mImg=c.toDataURL('image/jpeg',0.75);
-      $('m-st').textContent='عکس چمتو شو';
-    };
-    im.src=rd.result;
-  };
-  rd.readAsDataURL(f);e.target.value='';
-};
-function loadMsgs(){
-  fetch('/api/messages').then(function(r){return r.json();}).then(function(rows){
-    var box=$('m-list');box.innerHTML='';
-    if(!Array.isArray(rows)||!rows.length){
-      box.innerHTML='<div class="card">تر اوسه پیغام نشته. لومړی پیغام تاسو ولېږئ.</div>';
-      return;
-    }
-    rows.forEach(function(m){
-      var d=document.createElement('div');d.className='m-item';
-      var w=document.createElement('div');w.className='m-who';w.textContent=m.sender||'کاروونکی';
-      d.appendChild(w);
-      if(m.body){var t=document.createElement('div');t.className='m-txt';t.textContent=m.body;d.appendChild(t);}
-      if(m.image_id){
-        var im=document.createElement('img');im.className='m-img';im.loading='lazy';im.src='/msg-img/'+m.image_id;
-        d.appendChild(im);
-      }
-      var tm=document.createElement('div');tm.className='m-tm';tm.textContent=m.created_at||'';
-      d.appendChild(tm);
-      box.appendChild(d);
-    });
-    box.scrollTop=box.scrollHeight;
-  }).catch(function(){
-    $('m-list').innerHTML='<div class="card">د مسینجر پیغامونه بار نه شول.</div>';
-  });
-}
-$('m-btn').onclick=function(){
-  if(mBusy)return;
-  var sender=$('m-sender').value.trim();
-  var body=$('m-txt').value.trim();
-  if(!sender){$('m-st').textContent='مهرباني وکړئ خپل نوم ولیکئ.';return;}
-  if(!body&&!mImg){$('m-st').textContent='پیغام یا عکس وټاکئ.';return;}
-  try{localStorage.setItem('m_sender',sender);}catch(e){}
-  mBusy=true;$('m-st').textContent='د لېږلو په حال کې...';
-  fetch('/api/messages',{
-    method:'POST',
-    headers:{'content-type':'application/json'},
-    body:JSON.stringify({sender:sender,body:body,image:mImg})
-  }).then(function(r){return r.json();}).then(function(j){
-    mBusy=false;
-    if(j.ok){
-      $('m-txt').value='';mImg='';$('m-st').textContent='ولېږل شو ✅';
-      loadMsgs();
-    }else{$('m-st').textContent=j.error||'تېروتنه';}
-  }).catch(function(){mBusy=false;$('m-st').textContent='نښلېدل ناکام شو';});
-};
-
-/* AI */
-var MODES={
- chat:{t:'چټ',ph:'خپله پوښتنه ولیکئ...',sub:'له Turab Erfan سره خبرې وکړئ.',ex:['سلامونه، څنګه یې؟','د ژوند د بریا لپاره درې مهمې لارې کومې دي؟','د افغانستان په اړه لنډ معلومات راکړه']},
- translate:{t:'ژباره',ph:'هغه متن ولیکئ چې ژباړل یې غواړئ...',sub:'متن، عکس یا غږ وژباړئ.',ex:['Hello, how are you today?','زه جهاد ته څم','زه خرووار ولسوالۍ ته څم']},
- write:{t:'لیکل',ph:'څه ولیکم؟',sub:'مقاله، لیک، شعر او نور.',ex:['د زرمت په اړه مقاله ولیکه','د یو شرکت په اړه رسمي ایمیل ولیکه','د سوشل میډیا لپاره پوسټ ولیکه']},
- qa:{t:'پوښتنې او ځوابونه',ph:'پوښتنه وکړئ...',sub:'د هر موضوع په اړه چټک ځوابونه.',ex:['د اسلام څو بنسټونه دي؟','افغانستان څو ولایتونه لري؟','افغانستان څومره مساحت لري؟']}
-};
-var mode='chat',H={chat:[],translate:[],write:[],qa:[]},pImg='',pAud='',busy=false;
-try{var sv=JSON.parse(localStorage.getItem('hist')||'null');if(sv){H=sv;}}catch(e){}
-function save(){try{localStorage.setItem('hist',JSON.stringify(H));}catch(e){}}
-function setMode(m){mode=m;$('lang').style.display=(m==='translate')?'inline-block':'none';$('ttl').textContent=MODES[m].t;$('txt').placeholder=MODES[m].ph;
-  Array.prototype.forEach.call(adr.querySelectorAll('button[data-m]'),function(b){b.className='it'+(b.getAttribute('data-m')===m?' on':'');});
-  closeM();render();}
-Array.prototype.forEach.call(adr.querySelectorAll('button[data-m]'),function(b){b.onclick=function(){setMode(b.getAttribute('data-m'));};});
-function render(){
-  var box=$('msgs');box.innerHTML='';
-  var h=H[mode];
-  if(!h.length){
-    var w=document.createElement('div');w.className='wl';
-    w.innerHTML='<div class="orb"></div><h1>Turab Erfan</h1><p></p>';
-    w.querySelector('p').textContent=MODES[mode].sub;
-    MODES[mode].ex.forEach(function(t){var b=document.createElement('button');b.className='ex';b.textContent=t;b.onclick=function(){$('txt').value=t;send();};w.appendChild(b);});
-    box.appendChild(w);return;
-  }
-  h.forEach(function(m){var d=document.createElement('div');d.className='b '+m.r;d.textContent=m.t;box.appendChild(d);});
-  box.scrollTop=box.scrollHeight;
-}
-$('clr').onclick=function(){if(!confirm('ټول چټ ړنګ شي؟'))return;H={chat:[],translate:[],write:[],qa:[]};save();render();closeM();};
-function pendTxt(){$('pend').textContent=(pImg?'🖼️ ':'')+(pAud?'🎵':'');}
-$('bimg').onclick=function(){$('fimg').click();};
-$('baud').onclick=function(){$('faud').click();};
-$('fimg').onchange=function(e){
-  var f=e.target.files[0];if(!f)return;
-  var rd=new FileReader();
-  rd.onload=function(){var im=new Image();im.onload=function(){
-    var max=1024,w=im.width,h=im.height;
-    if(w>h){if(w>max){h=Math.round(h*max/w);w=max;}}else{if(h>max){w=Math.round(w*max/h);h=max;}}
-    var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);
-    pImg=c.toDataURL('image/jpeg',0.8);pAud='';pendTxt();};im.src=rd.result;};
-  rd.readAsDataURL(f);e.target.value='';
-};
-$('faud').onchange=function(e){
-  var f=e.target.files[0];if(!f)return;
-  if(f.size>4000000){alert('فایل ډېر لوی دی (تر 4MB)');e.target.value='';return;}
-  var rd=new FileReader();
-  rd.onload=function(){pAud=rd.result;pImg='';pendTxt();};
-  rd.readAsDataURL(f);e.target.value='';
-};
-function send(){
-  if(busy)return;
-  var t=$('txt').value.trim();
-  if(!t&&!pImg&&!pAud)return;
-  var label=t||(pImg?'🖼️':'🎵');
-  H[mode].push({r:'u',t:(pImg&&t?'🖼️ ':'')+label});
-  var msgs=H[mode].slice(-12).map(function(m){return {role:m.r==='u'?'user':'assistant',text:m.t};});
-  while(msgs.length&&msgs[0].role!=='user')msgs.shift();
-  msgs[msgs.length-1].text=t;
-  var body={mode:mode,lang:$('lang').value,messages:msgs,image:pImg,audio:pAud};
-  $('txt').value='';pImg='';pAud='';pendTxt();
-  H[mode].push({r:'a',t:'...'});render();busy=true;
-  var idx=H[mode].length-1;
-  var fail=function(m){H[mode][idx].t=m;busy=false;save();render();};
-  if(navigator.onLine===false){fail('انټرنیټ نشته.');return;}
-  fetch('/api/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
-  .then(function(r){return r.json();})
-  .then(function(j){H[mode][idx].t=j.ok?j.text:(j.error||'تېروتنه');busy=false;save();render();})
-  .catch(function(){fail('نښلېدل ناکام شو. بیا هڅه وکړئ.');});
-}
-$('send').onclick=send;
-$('txt').addEventListener('keydown',function(e){if(e.key==='Enter')send();});
-setMode('chat');
-
-/* posts */
-function isPol(p){
-  var c=(p.category||'').trim();
-  return c.indexOf('سیاس')>-1 || c.indexOf('سياس')>-1 || c.toLowerCase().indexOf('pol')>-1;
-}
-function buildCard(p){
-  var d=document.createElement('div');d.className='card';
-  if(p.category){var s=document.createElement('span');s.className='tag';s.textContent=p.category;d.appendChild(s);}
-  var h=document.createElement('h3');h.textContent=p.title;d.appendChild(h);
-  if(p.image_id){
-    var a=document.createElement('a');a.href='/img/'+p.image_id;a.target='_blank';
-    var im=document.createElement('img');im.className='pic';im.loading='lazy';im.src='/img/'+p.image_id;
-    a.appendChild(im);d.appendChild(a);
-  }
-  var t=document.createElement('p');t.textContent=p.body;t.style.whiteSpace='pre-wrap';
-  var m=document.createElement('div');m.className='date';m.textContent=(p.created_at||'').slice(0,10);
-  d.appendChild(t);d.appendChild(m);
-  return d;
-}
-function show(items){
-  var list=$('list');list.innerHTML='';
-  var qv=($('q').value||'').toLowerCase();
-  var filtered=items.filter(function(p){
-    if(isPol(p))return false;
-    if(!qv)return true;
-    return (p.title+' '+p.body).toLowerCase().indexOf(qv)>-1;
-  });
-  if(!filtered.length){list.innerHTML='<div class="card">پوسټ نشته.</div>';return;}
-  filtered.forEach(function(p){list.appendChild(buildCard(p));});
-}
-function renderPol(){
-  var box=$('pol-list');box.innerHTML='';
-  var items=all.filter(isPol);
-  if(!items.length){box.innerHTML='<div class="card">د سیاسي پرمختګونو پوسټ لا نشته.</div>';return;}
-  items.forEach(function(p){box.appendChild(buildCard(p));});
-}
-function prefetchImages(items){
-  if(!('caches' in window)) return;
-  if(navigator.connection && navigator.connection.saveData) return;
-  caches.open('img-v1').then(function(c){
-    items.filter(function(p){return p.image_id;}).slice(0,10).forEach(function(p){
-      var u='/img/'+p.image_id;
-      c.match(u).then(function(h){ if(!h){ c.add(u).catch(function(){}); } });
-    });
-  }).catch(function(){});
-}
-function loadPosts(){
-  fetch('/api/posts').then(function(r){if(!r.ok) throw new Error('bad');return r.json();}).then(function(x){
-    all=x;try{localStorage.setItem('posts_cache',JSON.stringify(x));}catch(e){}
-    $('offline').style.display='none';show(all);prefetchImages(x);
-    if($('pol').style.display==='flex')renderPol();
-  }).catch(function(){
-    var saved=null;try{saved=JSON.parse(localStorage.getItem('posts_cache')||'null');}catch(e){}
-    if(saved&&saved.length){all=saved;show(all);$('offline').style.display='block';if($('pol').style.display==='flex')renderPol();}
-    else{$('list').innerHTML='<div class="card">انټرنیټ نشته. لومړی یو ځل د انټرنیټ سره اپ خلاص کړئ.</div>';}
-  });
-}
-loadPosts();
-window.addEventListener('online',loadPosts);
-$('q').addEventListener('input',function(){show(all);});
-</script>
-</body>
-</html>
-`;
-
-const ADMIN = `<!DOCTYPE html>
-<html lang="ps" dir="rtl">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ادمین</title>
-<style>
-body{font-family:sans-serif;background:#f7f8fc;margin:0;color:#111827}
-header{background:#0f766e;color:#fff;padding:20px;text-align:center;font-size:20px}
-input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:1px solid #d1d5db;border-radius:10px;font-size:16px;background:#fff}
-textarea{height:140px}
-button{background:#0f766e;color:#fff;border:0;padding:12px 18px;border-radius:10px;font-size:16px}
-button.del{background:#b91c1c;padding:6px 12px;font-size:14px}
-button.gray{background:#6b7280;padding:8px 14px;font-size:14px}
-.card{background:#fff;margin:12px;padding:16px;border-radius:12px;box-shadow:0 1px 4px #0002}
-.cat-badge{display:inline-block;background:#ccfbf1;color:#0f766e;padding:2px 10px;border-radius:20px;font-size:12px;margin-bottom:6px}
-#prev{display:none;width:100%;border-radius:10px;margin:8px 0}
-.thumb{width:100%;max-height:160px;object-fit:cover;border-radius:8px;margin:6px 0;display:block}
-</style>
-</head>
-<body>
-<header>د ادمین پاڼه</header>
-<div class="card">
-<input id="key" type="password" placeholder="پټنوم">
-<input id="title" placeholder="سرلیک">
-<select id="cat">
-  <option value="بیارغونه">🏗️ بیارغونه (د بیارغونې نشرات)</option>
-  <option value="سیاسي پرمختګونه">🏛️ سیاسي پرمختګونه</option>
-  <option value="ساینس">🔬 ساینس</option>
-  <option value="سپورټ">⚽ سپورټ</option>
-  <option value="هنر">🎨 هنر</option>
-  <option value="عمومي">📌 عمومي</option>
-</select>
-<textarea id="body" placeholder="متن"></textarea>
-<input id="file" type="file" accept="image/*">
-<img id="prev" alt="">
-<button class="gray" id="rm" style="display:none">عکس لرې کړئ</button>
-<br><br>
-<button id="pub">خپرول</button>
-<p id="msg"></p>
-</div>
-<div id="list"></div>
-<script>
-var imgData='';
-function resetImg(){
-  imgData='';
-  document.getElementById('file').value='';
-  document.getElementById('prev').style.display='none';
-  document.getElementById('rm').style.display='none';
-}
-document.getElementById('rm').onclick=function(){resetImg();document.getElementById('msg').textContent='';};
-document.getElementById('file').onchange=function(e){
-  var f=e.target.files[0];
-  if(!f){resetImg();return;}
-  var rd=new FileReader();
-  rd.onload=function(){
-    var im=new Image();
-    im.onload=function(){
-      var max=1200,w=im.width,h=im.height;
-      if(w>h){if(w>max){h=Math.round(h*max/w);w=max;}}
-      else{if(h>max){w=Math.round(w*max/h);h=max;}}
-      var c=document.createElement('canvas');c.width=w;c.height=h;
-      c.getContext('2d').drawImage(im,0,0,w,h);
-      imgData=c.toDataURL('image/jpeg',0.75);
-      var p=document.getElementById('prev');p.src=imgData;p.style.display='block';
-      document.getElementById('rm').style.display='inline-block';
-      document.getElementById('msg').textContent='عکس چمتو شو ('+Math.round(imgData.length/1024)+' KB)';
-    };
-    im.src=rd.result;
-  };
-  rd.readAsDataURL(f);
-};
-function load(){
-  fetch('/api/posts').then(function(r){return r.json()}).then(function(items){
-    var list=document.getElementById('list');
-    list.innerHTML='';
-    items.forEach(function(p){
-      var d=document.createElement('div');d.className='card';
-      if(p.category){
-        var cb=document.createElement('span');cb.className='cat-badge';cb.textContent=p.category;
-        d.appendChild(cb);d.appendChild(document.createElement('br'));
-      }
-      var h=document.createElement('b');h.textContent=p.title;
-      d.appendChild(h);
-      if(p.image_id){
-        var im=document.createElement('img');im.className='thumb';im.src='/img/'+p.image_id;
-        d.appendChild(im);
-      }
-      var b=document.createElement('button');b.className='del';b.textContent='ړنګول';
-      b.onclick=function(){
-        if(!confirm('ړنګ شي؟'))return;
-        fetch('/api/delete',{method:'POST',headers:{'content-type':'application/json'},
-          body:JSON.stringify({key:document.getElementById('key').value,id:p.id})})
-        .then(function(r){return r.json()}).then(function(j){
-          document.getElementById('msg').textContent=j.ok?'ړنګ شو':('تېروتنه: '+(j.error||''));
-          load();
-        });
-      };
-      d.appendChild(document.createElement('br'));
-      d.appendChild(b);
-      list.appendChild(d);
-    });
-  });
-}
-document.getElementById('pub').onclick=function(){
-  document.getElementById('msg').textContent='د خپرېدو په حال کې...';
-  fetch('/api/add',{method:'POST',headers:{'content-type':'application/json'},
-    body:JSON.stringify({
-      key:document.getElementById('key').value,
-      title:document.getElementById('title').value,
-      category:document.getElementById('cat').value,
-      body:document.getElementById('body').value,
-      image:imgData
-    })})
-  .then(function(r){return r.json()}).then(function(j){
-    document.getElementById('msg').textContent=j.ok?'خپور شو ✅':('تېروتنه: '+(j.error||''));
-    if(j.ok){
-      document.getElementById('title').value='';
-      document.getElementById('body').value='';
-      resetImg();
-      load();
-    }
-  }).catch(function(){document.getElementById('msg').textContent='تېروتنه: نښلېدل ناکام شو';});
-};
-load();
-</script>
-</body>
-</html>`;
-
-function html(s) {
-  return new Response(s, { headers: { "content-type": "text/html;charset=UTF-8" } });
-}
+const ADMIN_EMAILS = [
+  "turabirfan9@gmail.com",
+  "turabirfan10@gmail.com",
+  "turabirfan3@gmail.com",
+  "turabirfan5@gmail.com"
+];
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    if (path === "/.well-known/assetlinks.json") {
-      return Response.json([{
-        relation: ["delegate_permission/common.handle_all_urls"],
-        target: {
-          namespace: "android_app",
-          package_name: "dev.workers.turabirfan10.afghan_achievements.twa",
-          sha256_cert_fingerprints: [
-            "ED:FE:22:DF:F6:76:6D:B6:55:0F:9F:64:27:53:8B:2F:5C:5D:5E:E7:6D:16:2B:CE:88:E8:18:B2:F7:53:6B:66",
-            "3F:F6:72:8D:48:84:AE:42:13:F1:A5:36:4D:80:F0:2D:77:0D:B3:4E:D2:16:33:69:1B:AB:80:EA:67:E6:8C:38"
-          ]
+    try {
+      await ensureTables(env.DB);
+    } catch (e) {
+      return json({ error: "Database error: " + e.message }, 500);
+    }
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204 });
+    }
+
+    // 1. Google Login & Token Verification
+    if (path === "/api/auth/google" && request.method === "POST") {
+      const { credential } = await request.json();
+      if (!credential) return json({ error: "Google credential missing" }, 400);
+
+      const verifyRes = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+      );
+      if (!verifyRes.ok) {
+        return json({ error: "د ګوګل حساب تایید نشو" }, 401);
+      }
+
+      const payload = await verifyRes.json();
+      if (payload.aud !== env.GOOGLE_CLIENT_ID) {
+        return json({ error: "Client ID سمون نه خوري" }, 401);
+      }
+
+      const email = String(payload.email || "").toLowerCase().trim();
+      const googleSub = String(payload.sub || "");
+      const defaultName = String(payload.name || email.split("@")[0]);
+      const avatar = String(payload.picture || "");
+
+      let user = await env.DB.prepare("SELECT * FROM users WHERE email = ?")
+        .bind(email)
+        .first();
+
+      const sessionToken = crypto.randomUUID() + "-" + crypto.randomUUID();
+      const now = new Date().toISOString();
+
+      if (!user) {
+        const res = await env.DB.prepare(
+          "INSERT INTO users (google_sub, email, display_name, avatar, session_token, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+        )
+          .bind(googleSub, email, defaultName, avatar, sessionToken, now)
+          .run();
+
+        user = {
+          id: res.meta.last_row_id,
+          email,
+          display_name: defaultName,
+          avatar,
+          needs_name: true
+        };
+      } else {
+        await env.DB.prepare(
+          "UPDATE users SET session_token = ?, avatar = ? WHERE id = ?"
+        )
+          .bind(sessionToken, avatar, user.id)
+          .run();
+        user.needs_name = false;
+      }
+
+      return json({
+        token: sessionToken,
+        user: {
+          id: user.id,
+          email: user.email,
+          display_name: user.display_name,
+          avatar: user.avatar,
+          is_admin: ADMIN_EMAILS.includes(email),
+          needs_name: user.needs_name
         }
-      }]);
-    }
-
-    if (
-      env.ASSETS && path !== "/" && path !== "/admin" &&
-      !path.startsWith("/api/") && !path.startsWith("/img/") && !path.startsWith("/msg-img/")
-    ) {
-      const assetRes = await env.ASSETS.fetch(request);
-      if (assetRes.status !== 404) return assetRes;
-    }
-
-    if (path.startsWith("/msg-img/")) {
-      const id = parseInt(path.slice(9), 10);
-      const mdb = env.MSG_DB;
-      if (!id || !mdb) return new Response("Not found", { status: 404 });
-      const row = await mdb.prepare("SELECT data FROM msg_images WHERE id = ?").bind(id).first();
-      if (!row) return new Response("Not found", { status: 404 });
-      const bin = atob(row.data);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new Response(bytes, {
-        headers: {
-          "content-type": "image/jpeg",
-          "cache-control": "public, max-age=31536000, immutable",
-        },
       });
     }
 
+    // 2. Get Current Session User
+    if (path === "/api/me" && request.method === "GET") {
+      const user = await getAuthUser(request, env.DB);
+      if (!user) return json({ error: "Unauthorized" }, 401);
+
+      return json({
+        user: {
+          id: user.id,
+          email: user.email,
+          display_name: user.display_name,
+          avatar: user.avatar,
+          is_admin: ADMIN_EMAILS.includes(user.email.toLowerCase())
+        }
+      });
+    }
+
+    // 3. Update Display Name
+    if (path === "/api/profile" && request.method === "POST") {
+      const user = await getAuthUser(request, env.DB);
+      if (!user) return json({ error: "Unauthorized" }, 401);
+
+      const { display_name } = await request.json();
+      const cleanName = String(display_name || "").trim();
+      if (cleanName.length < 2 || cleanName.length > 40) {
+        return json({ error: "نوم باید له ۲ تر ۴۰ تورو پورې وي" }, 400);
+      }
+
+      await env.DB.prepare("UPDATE users SET display_name = ? WHERE id = ?")
+        .bind(cleanName, user.id)
+        .run();
+
+      return json({
+        ok: true,
+        display_name: cleanName
+      });
+    }
+
+    // 4. Search Users by Display Name
+    if (path === "/api/users/search" && request.method === "GET") {
+      const user = await getAuthUser(request, env.DB);
+      if (!user) return json({ error: "Unauthorized" }, 401);
+
+      const q = String(url.searchParams.get("q") || "").trim();
+      let rows;
+      if (q) {
+        rows = await env.DB.prepare(
+          "SELECT id, display_name, avatar FROM users WHERE id != ? AND display_name LIKE ? ORDER BY display_name ASC LIMIT 30"
+        )
+          .bind(user.id, `%${q}%`)
+          .all();
+      } else {
+        rows = await env.DB.prepare(
+          "SELECT id, display_name, avatar FROM users WHERE id != ? ORDER BY id DESC LIMIT 30"
+        )
+          .bind(user.id)
+          .all();
+      }
+
+      return json({ users: rows.results || [] });
+    }
+
+    // 5. Get Conversations List
+    if (path === "/api/conversations" && request.method === "GET") {
+      const user = await getAuthUser(request, env.DB);
+      if (!user) return json({ error: "Unauthorized" }, 401);
+
+      const rows = await env.DB.prepare(`
+        SELECT 
+          u.id,
+          u.display_name,
+          u.avatar,
+          (
+            SELECT content FROM messages 
+            WHERE (sender_id = ? AND receiver_id = u.id) 
+               OR (sender_id = u.id AND receiver_id = ?)
+            ORDER BY id DESC LIMIT 1
+          ) AS last_message,
+          (
+            SELECT created_at FROM messages 
+            WHERE (sender_id = ? AND receiver_id = u.id) 
+               OR (sender_id = u.id AND receiver_id = ?)
+            ORDER BY id DESC LIMIT 1
+          ) AS last_time
+        FROM users u
+        WHERE u.id != ?
+          AND EXISTS (
+            SELECT 1 FROM messages m
+            WHERE (m.sender_id = ? AND m.receiver_id = u.id)
+               OR (m.sender_id = u.id AND m.receiver_id = ?)
+          )
+        ORDER BY last_time DESC
+      `)
+        .bind(user.id, user.id, user.id, user.id, user.id, user.id, user.id)
+        .all();
+
+      return json({ conversations: rows.results || [] });
+    }
+
+    // 6. Get Private Messages with a Specific User
     if (path === "/api/messages" && request.method === "GET") {
-      const mdb = env.MSG_DB;
-      if (!mdb) return Response.json([]);
-      const { results } = await mdb.prepare(
-        "SELECT id, sender, body, image_id, created_at FROM messages ORDER BY id DESC LIMIT 80"
-      ).all();
-      return Response.json((results || []).reverse());
+      const user = await getAuthUser(request, env.DB);
+      if (!user) return json({ error: "Unauthorized" }, 401);
+
+      const peerId = Number(url.searchParams.get("user_id") || 0);
+      if (!peerId) return json({ error: "Invalid user_id" }, 400);
+
+      const rows = await env.DB.prepare(`
+        SELECT id, sender_id, receiver_id, content, created_at
+        FROM messages
+        WHERE (sender_id = ? AND receiver_id = ?)
+           OR (sender_id = ? AND receiver_id = ?)
+        ORDER BY id ASC
+        LIMIT 200
+      `)
+        .bind(user.id, peerId, peerId, user.id)
+        .all();
+
+      return json({ messages: rows.results || [] });
     }
 
+    // 7. Send Private Message
     if (path === "/api/messages" && request.method === "POST") {
-      const mdb = env.MSG_DB;
-      if (!mdb) return Response.json({ ok: false, error: "MSG_DB وصل نه دی" }, { status: 500 });
-      let b;
-      try { b = await request.json(); } catch (e) { return Response.json({ ok: false, error: "تېروتنه" }, { status: 400 }); }
-      const sender = String(b.sender || "").trim().slice(0, 60);
-      const body = String(b.body || "").trim().slice(0, 2000);
-      if (!sender) return Response.json({ ok: false, error: "نوم ولیکئ" }, { status: 400 });
-      if (!body && !b.image) return Response.json({ ok: false, error: "پیغام یا عکس ولېږئ" }, { status: 400 });
-      let imageId = null;
-      if (b.image) {
-        const prefix = "data:image/jpeg;base64,";
-        if (typeof b.image !== "string" || !b.image.startsWith(prefix) || b.image.length > 1200000) {
-          return Response.json({ ok: false, error: "عکس ډېر لوی دی" }, { status: 400 });
-        }
-        const r = await mdb.prepare("INSERT INTO msg_images (data) VALUES (?)")
-          .bind(b.image.slice(prefix.length))
-          .run();
-        imageId = r.meta.last_row_id;
-      }
-      await mdb.prepare("INSERT INTO messages (sender, body, image_id) VALUES (?, ?, ?)")
-        .bind(sender, body, imageId)
-        .run();
-      return Response.json({ ok: true });
-    }
+      const user = await getAuthUser(request, env.DB);
+      if (!user) return json({ error: "Unauthorized" }, 401);
 
-    if (path.startsWith("/img/")) {
-      const id = parseInt(path.slice(5), 10);
-      if (!id) return new Response("Not found", { status: 404 });
-      const row = await env.DB.prepare("SELECT data FROM images WHERE id = ?").bind(id).first();
-      if (!row) return new Response("Not found", { status: 404 });
-      const bin = atob(row.data);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new Response(bytes, {
-        headers: {
-          "content-type": "image/jpeg",
-          "cache-control": "public, max-age=31536000, immutable",
-        },
+      const { receiver_id, content } = await request.json();
+      const receiverId = Number(receiver_id || 0);
+      const text = String(content || "").trim();
+
+      if (!receiverId || receiverId === user.id) {
+        return json({ error: "سم ترلاسه کوونکی وټاکئ" }, 400);
+      }
+      if (!text || text.length > 2000) {
+        return json({ error: "پیغام نشي خالي کېدای" }, 400);
+      }
+
+      const target = await env.DB.prepare("SELECT id FROM users WHERE id = ?")
+        .bind(receiverId)
+        .first();
+      if (!target) return json({ error: "کاروونکی ونه موندل شو" }, 404);
+
+      const now = new Date().toISOString();
+      const res = await env.DB.prepare(
+        "INSERT INTO messages (sender_id, receiver_id, content, created_at) VALUES (?, ?, ?, ?)"
+      )
+        .bind(user.id, receiverId, text, now)
+        .run();
+
+      return json({
+        ok: true,
+        message: {
+          id: res.meta.last_row_id,
+          sender_id: user.id,
+          receiver_id: receiverId,
+          content: text,
+          created_at: now
+        }
       });
     }
 
-    if (path === "/api/posts") {
-      const { results } = await env.DB.prepare(
-        "SELECT id, title, body, category, image_id, created_at FROM posts ORDER BY id DESC LIMIT 100"
-      ).all();
-      return Response.json(results);
+    // 8. Admin Only: View All Messages Across All Users
+    if (path === "/api/admin/messages" && request.method === "GET") {
+      const user = await getAuthUser(request, env.DB);
+      if (!user || !ADMIN_EMAILS.includes(user.email.toLowerCase())) {
+        return json({ error: "يوازې ادمین ته اجازه شته" }, 403);
+      }
+
+      const rows = await env.DB.prepare(`
+        SELECT 
+          m.id,
+          m.content,
+          m.created_at,
+          s.display_name AS sender_name,
+          s.email AS sender_email,
+          r.display_name AS receiver_name,
+          r.email AS receiver_email
+        FROM messages m
+        JOIN users s ON m.sender_id = s.id
+        JOIN users r ON m.receiver_id = r.id
+        ORDER BY m.id DESC
+        LIMIT 300
+      `).all();
+
+      return json({ messages: rows.results || [] });
     }
 
-    if (path === "/api/add" && request.method === "POST") {
-      const b = await request.json();
-      if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) {
-        return Response.json({ ok: false, error: "پټنوم غلط دی" }, { status: 401 });
+    // Serve Frontend App
+    return new Response(renderHTML(env.GOOGLE_CLIENT_ID || ""), {
+      headers: {
+        "Content-Type": "text/html; charset=utf-8"
       }
-      const title = (b.title || "").trim();
-      const body = (b.body || "").trim();
-      if (!title || !body) {
-        return Response.json({ ok: false, error: "سرلیک او متن ولیکئ" }, { status: 400 });
-      }
-      let imageId = null;
-      if (b.image) {
-        const prefix = "data:image/jpeg;base64,";
-        if (typeof b.image !== "string" || !b.image.startsWith(prefix) || b.image.length > 1200000) {
-          return Response.json({ ok: false, error: "عکس ډېر لوی دی یا بڼه یې سمه نه ده" }, { status: 400 });
-        }
-        const r = await env.DB.prepare("INSERT INTO images (data) VALUES (?)")
-          .bind(b.image.slice(prefix.length))
-          .run();
-        imageId = r.meta.last_row_id;
-      }
-      await env.DB.prepare("INSERT INTO posts (title, body, category, image_id) VALUES (?, ?, ?, ?)")
-        .bind(title, body, (b.category || "").trim(), imageId)
-        .run();
-      return Response.json({ ok: true });
-    }
-
-    if (path === "/api/delete" && request.method === "POST") {
-      const b = await request.json();
-      if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) {
-        return Response.json({ ok: false, error: "پټنوم غلط دی" }, { status: 401 });
-      }
-      const p = await env.DB.prepare("SELECT image_id FROM posts WHERE id = ?").bind(b.id).first();
-      await env.DB.prepare("DELETE FROM posts WHERE id = ?").bind(b.id).run();
-      if (p && p.image_id) {
-        await env.DB.prepare("DELETE FROM images WHERE id = ?").bind(p.image_id).run();
-      }
-      return Response.json({ ok: true });
-    }
-
-    if (path === "/api/ai" && request.method === "POST") return handleAI(request, env);
-
-    if (path === "/admin") return html(ADMIN);
-    return html(PAGE);
-  },
+    });
+  }
 };
+
+async function ensureTables(db) {
+  await db.batch([
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        google_sub TEXT,
+        email TEXT UNIQUE NOT NULL,
+        display_name TEXT NOT NULL,
+        avatar TEXT,
+        session_token TEXT,
+        created_at TEXT
+      )
+    `),
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sender_id INTEGER NOT NULL,
+        receiver_id INTEGER NOT NULL,
+        content TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )
+    `)
+  ]);
+}
+
+async function getAuthUser(request, db) {
+  const auth = request.headers.get("Authorization") || "";
+  const token = auth.replace(/^Bearer\s+/i, "").trim();
+  if (!token) return null;
+  return await db.prepare("SELECT * FROM users WHERE session_token = ?")
+    .bind(token)
+    .first();
+}
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8"
+    }
+  });
+}
+
+function renderHTML(googleClientId) {
+  return `<!DOCTYPE html>
+<html lang="ps" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>د افغانستان لاسته راوړنې - خصوصي مسینجر</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; }
+    .container { max-width: 680px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; background: #1e293b; }
+    header { background: #0f172a; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
+    header h1 { margin: 0; font-size: 17px; color: #38bdf8; }
+    .btn { background: #0284c7; color: #fff; border: none; padding: 8px 13px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; }
+    .btn.secondary { background: #334155; }
+    .btn.admin { background: #d97706; }
+    .btn.danger { background: #dc2626; }
+    .card { padding: 24px 18px; text-align: center; margin: auto 16px; background: #0f172a; border-radius: 14px; border: 1px solid #334155; }
+    .tabs { display: flex; background: #0f172a; border-bottom: 1px solid #334155; }
+    .tab { flex: 1; padding: 12px; text-align: center; cursor: pointer; font-size: 14px; color: #94a3b8; border-bottom: 2px solid transparent; }
+    .tab.active { color: #38bdf8; border-bottom-color: #38bdf8; font-weight: 700; }
+    .section { padding: 14px; flex: 1; display: flex; flex-direction: column; }
+    input[type="text"] { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 14px; outline: none; }
+    .user-item { display: flex; align-items: center; justify-content: space-between; padding: 11px 12px; background: #0f172a; border-radius: 10px; margin-top: 9px; cursor: pointer; border: 1px solid #334155; }
+    .user-item:hover { border-color: #38bdf8; }
+    .user-info { display: flex; align-items: center; gap: 10px; }
+    .avatar { width: 38px; height: 38px; border-radius: 50%; background: #334155; object-fit: cover; }
+    .muted { color: #94a3b8; font-size: 12px; }
+    .chat-box { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px 0; max-height: 60vh; }
+    .msg { max-width: 78%; padding: 9px 13px; border-radius: 12px; font-size: 14px; line-height: 1.5; word-wrap: break-word; }
+    .msg.mine { align-self: flex-start; background: #0284c7; color: #fff; }
+    .msg.theirs { align-self: flex-end; background: #334155; color: #f8fafc; }
+    .msg-time { display: block; font-size: 10px; opacity: 0.75; margin-top: 4px; }
+    .chat-form { display: flex; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid #334155; }
+    .admin-card { background: #0f172a; border: 1px solid #475569; border-radius: 10px; padding: 11px; margin-top: 9px; font-size: 13px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>د افغانستان لاسته راوړنې</h1>
+      <div id="headerActions" class="hidden" style="display:flex; gap:6px; align-items:center;">
+        <button class="btn secondary" onclick="openProfileModal()">نوم بدلول</button>
+        <button class="btn danger" onclick="logout()">وتل</button>
+      </div>
+    </header>
+
+    <!-- Login Screen -->
+    <div id="loginView" class="card">
+      <h2 style="margin-top:0;">په جیمیل حساب ننوځئ</h2>
+      <p class="muted" style="margin-bottom:20px;">د خصوصي پیغامونو استولو او نورو کاروونکو موندلو لپاره خپل جیمیل حساب وصل کړئ.</p>
+      <div style="display:flex; justify-content:center;">
+        <div id="g_id_onload"
+             data-client_id="${googleClientId}"
+             data-callback="handleGoogleCredential"
+             data-auto_prompt="false">
+        </div>
+        <div class="g_id_signin"
+             data-type="standard"
+             data-size="large"
+             data-theme="outline"
+             data-text="sign_in_with"
+             data-shape="rectangular"
+             data-logo_alignment="left">
+        </div>
+      </div>
+      <p id="loginError" style="color:#f87171; font-size:13px; margin-top:14px;"></p>
+    </div>
+
+    <!-- Name Setup Screen -->
+    <div id="nameView" class="card hidden">
+      <h2 style="margin-top:0;">خپل نوم ثبت کړئ</h2>
+      <p class="muted">نور کاروونکي به تاسو په همدې نوم پېژني او لټوي.</p>
+      <input type="text" id="displayNameInput" placeholder="خپل بشپړ نوم دلته ولیکئ..." />
+      <button class="btn" style="width:100%; margin-top:12px; padding:11px;" onclick="saveDisplayName()">نوم خوندي کړئ</button>
+      <p id="nameError" style="color:#f87171; font-size:13px; margin-top:10px;"></p>
+    </div>
+
+    <!-- Main Messenger View -->
+    <div id="appView" class="hidden" style="display:flex; flex-direction:column; flex:1;">
+      <div class="tabs">
+        <div class="tab active" id="tabChats" onclick="switchTab('chats')">خبرې</div>
+        <div class="tab" id="tabSearch" onclick="switchTab('search')">د نوم لټون</div>
+        <div class="tab hidden" id="tabAdmin" onclick="switchTab('admin')">ادمین (ټول پیغامونه)</div>
+      </div>
+
+      <!-- Conversations Tab -->
+      <div id="viewChats" class="section">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span class="muted">ستاسو وروستۍ خبرې:</span>
+          <button class="btn secondary" onclick="loadConversations()">تازه کول</button>
+        </div>
+        <div id="conversationsList"></div>
+      </div>
+
+      <!-- Search Users Tab -->
+      <div id="viewSearch" class="section hidden">
+        <input type="text" id="searchInput" placeholder="د کاروونکي نوم ولیکئ..." oninput="searchUsers()" />
+        <div id="searchResults"></div>
+      </div>
+
+      <!-- Private Chat Room -->
+      <div id="viewChatRoom" class="section hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:8px; border-bottom:1px solid #334155;">
+          <strong id="chatPeerName"></strong>
+          <button class="btn secondary" onclick="closeChatRoom()">شاته</button>
+        </div>
+        <div id="chatMessages" class="chat-box"></div>
+        <div class="chat-form">
+          <input type="text" id="messageInput" placeholder="خپل خصوصي پیغام ولیکئ..." onkeydown="if(event.key==='Enter') sendMessage()" />
+          <button class="btn" onclick="sendMessage()">لېږل</button>
+        </div>
+      </div>
+
+      <!-- Admin Tab -->
+      <div id="viewAdmin" class="section hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="color:#fbbf24;">د ټولو کاروونکو پیغامونه (ادمین)</strong>
+          <button class="btn admin" onclick="loadAdminMessages()">تازه کول</button>
+        </div>
+        <div id="adminMessagesList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let token = localStorage.getItem("session_token") || "";
+    let currentUser = null;
+    let activePeer = null;
+    let pollTimer = null;
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      if (token) {
+        await fetchMe();
+      }
+    });
+
+    async function handleGoogleCredential(response) {
+      document.getElementById("loginError").textContent = "د تایید په حال کې...";
+      const res = await fetch("/api/auth/google", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ credential: response.credential })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById("loginError").textContent = data.error || "ننوتل ناکام شول";
+        return;
+      }
+      token = data.token;
+      localStorage.setItem("session_token", token);
+      currentUser = data.user;
+      document.getElementById("loginError").textContent = "";
+
+      if (currentUser.needs_name) {
+        showNameSetup(currentUser.display_name);
+      } else {
+        enterApp();
+      }
+    }
+
+    async function fetchMe() {
+      const res = await fetch("/api/me", {
+        headers: { "Authorization": "Bearer " + token }
+      });
+      if (!res.ok) {
+        logout();
+        return;
+      }
+      const data = await res.json();
+      currentUser = data.user;
+      enterApp();
+    }
+
+    function showNameSetup(prefill = "") {
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("appView").classList.add("hidden");
+      document.getElementById("nameView").classList.remove("hidden");
+      document.getElementById("displayNameInput").value = prefill;
+    }
+
+    function openProfileModal() {
+      showNameSetup(currentUser ? currentUser.display_name : "");
+    }
+
+    async function saveDisplayName() {
+      const name = document.getElementById("displayNameInput").value.trim();
+      const res = await fetch("/api/profile", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({ display_name: name })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById("nameError").textContent = data.error || "تېروتنه وشوه";
+        return;
+      }
+      currentUser.display_name = data.display_name;
+      document.getElementById("nameError").textContent = "";
+      enterApp();
+    }
+
+    function enterApp() {
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("nameView").classList.add("hidden");
+      document.getElementById("appView").classList.remove("hidden");
+      document.getElementById("headerActions").classList.remove("hidden");
+
+      if (currentUser && currentUser.is_admin) {
+        document.getElementById("tabAdmin").classList.remove("hidden");
+      } else {
+        document.getElementById("tabAdmin").classList.add("hidden");
+      }
+      switchTab("chats");
+    }
+
+    function switchTab(tab) {
+      if (pollTimer) clearInterval(pollTimer);
+      activePeer = null;
+
+      ["tabChats", "tabSearch", "tabAdmin"].forEach(id => {
+        document.getElementById(id).classList.remove("active");
+      });
+      ["viewChats", "viewSearch", "viewChatRoom", "viewAdmin"].forEach(id => {
+        document.getElementById(id).classList.add("hidden");
+      });
+
+      if (tab === "chats") {
+        document.getElementById("tabChats").classList.add("active");
+        document.getElementById("viewChats").classList.remove("hidden");
+        loadConversations();
+      } else if (tab === "search") {
+        document.getElementById("tabSearch").classList.add("active");
+        document.getElementById("viewSearch").classList.remove("hidden");
+        searchUsers();
+      } else if (tab === "admin") {
+        document.getElementById("tabAdmin").classList.add("active");
+        document.getElementById("viewAdmin").classList.remove("hidden");
+        loadAdminMessages();
+      }
+    }
+
+    async function loadConversations() {
+      const res = await fetch("/api/conversations", {
+        headers: { "Authorization": "Bearer " + token }
+      });
+      const data = await res.json();
+      const box = document.getElementById("conversationsList");
+      const list = data.conversations || [];
+
+      if (!list.length) {
+        box.innerHTML = '<p class="muted" style="margin-top:16px;">تر اوسه مو له چا سره خبرې نه دي کړې. د "د نوم لټون" برخې ته لاړ شئ.</p>';
+        return;
+      }
+
+      box.innerHTML = list.map(u => \`
+        <div class="user-item" onclick="openChat(\${u.id}, '\${escapeHtml(u.display_name)}')">
+          <div class="user-info">
+            <img class="avatar" src="\${u.avatar || ''}" onerror="this.style.display='none'" />
+            <div>
+              <strong>\${escapeHtml(u.display_name)}</strong>
+              <div class="muted">\${escapeHtml(u.last_message || '')}</div>
+            </div>
+          </div>
+          <span class="muted">خلاصول</span>
+        </div>
+      \`).join("");
+    }
+
+    async function searchUsers() {
+      const q = document.getElementById("searchInput").value.trim();
+      const res = await fetch("/api/users/search?q=" + encodeURIComponent(q), {
+        headers: { "Authorization": "Bearer " + token }
+      });
+      const data = await res.json();
+      const box = document.getElementById("searchResults");
+      const list = data.users || [];
+
+      if (!list.length) {
+        box.innerHTML = '<p class="muted" style="margin-top:16px;">په دې نوم کوم کاروونکی ونه موندل شو.</p>';
+        return;
+      }
+
+      box.innerHTML = list.map(u => \`
+        <div class="user-item" onclick="openChat(\${u.id}, '\${escapeHtml(u.display_name)}')">
+          <div class="user-info">
+            <img class="avatar" src="\${u.avatar || ''}" onerror="this.style.display='none'" />
+            <strong>\${escapeHtml(u.display_name)}</strong>
+          </div>
+          <button class="btn">پیغام</button>
+        </div>
+      \`).join("");
+    }
+
+    async function openChat(peerId, peerName) {
+      activePeer = { id: peerId, name: peerName };
+      ["viewChats", "viewSearch", "viewAdmin"].forEach(id => {
+        document.getElementById(id).classList.add("hidden");
+      });
+      document.getElementById("viewChatRoom").classList.remove("hidden");
+      document.getElementById("chatPeerName").textContent = peerName;
+
+      await loadChatMessages();
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(loadChatMessages, 4000);
+    }
+
+    function closeChatRoom() {
+      if (pollTimer) clearInterval(pollTimer);
+      activePeer = null;
+      switchTab("chats");
+    }
+
+    async function loadChatMessages() {
+      if (!activePeer) return;
+      const res = await fetch("/api/messages?user_id=" + activePeer.id, {
+        headers: { "Authorization": "Bearer " + token }
+      });
+      const data = await res.json();
+      const box = document.getElementById("chatMessages");
+      const list = data.messages || [];
+
+      box.innerHTML = list.map(m => {
+        const mine = m.sender_id === currentUser.id;
+        return \`
+          <div class="msg \${mine ? 'mine' : 'theirs'}">
+            \${escapeHtml(m.content)}
+            <span class="msg-time">\${new Date(m.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+          </div>
+        \`;
+      }).join("");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function sendMessage() {
+      if (!activePeer) return;
+      const input = document.getElementById("messageInput");
+      const content = input.value.trim();
+      if (!content) return;
+
+      input.value = "";
+      await fetch("/api/messages", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({
+          receiver_id: activePeer.id,
+          content
+        })
+      });
+      await loadChatMessages();
+    }
+
+    async function loadAdminMessages() {
+      const res = await fetch("/api/admin/messages", {
+        headers: { "Authorization": "Bearer " + token }
+      });
+      const data = await res.json();
+      const box = document.getElementById("adminMessagesList");
+      const list = data.messages || [];
+
+      if (!list.length) {
+        box.innerHTML = '<p class="muted" style="margin-top:16px;">تر اوسه هېڅ پیغام نه دی لېږل شوی.</p>';
+        return;
+      }
+
+      box.innerHTML = list.map(m => \`
+        <div class="admin-card">
+          <div style="color:#38bdf8; font-weight:600;">
+            له: \${escapeHtml(m.sender_name)} (\${escapeHtml(m.sender_email)}) 
+            ← ته: \${escapeHtml(m.receiver_name)} (\${escapeHtml(m.receiver_email)})
+          </div>
+          <div style="margin-top:6px;">\${escapeHtml(m.content)}</div>
+          <div class="muted" style="margin-top:4px;">\${new Date(m.created_at).toLocaleString()}</div>
+        </div>
+      \`).join("");
+    }
+
+    function logout() {
+      localStorage.removeItem("session_token");
+      token = "";
+      currentUser = null;
+      if (pollTimer) clearInterval(pollTimer);
+      document.getElementById("headerActions").classList.add("hidden");
+      document.getElementById("appView").classList.add("hidden");
+      document.getElementById("nameView").classList.add("hidden");
+      document.getElementById("loginView").classList.remove("hidden");
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+  </script>
+</body>
+</html>`;
+} 
