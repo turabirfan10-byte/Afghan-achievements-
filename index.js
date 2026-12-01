@@ -253,6 +253,7 @@ function go(s){
     b.className='it'+(b.getAttribute('data-s')===s?' on':'');
   });
   closeM();window.scrollTo(0,0);
+  if(s==='home')show(all);
   if(s==='pol')renderPol();
   if(s==='ai')render();
 }
@@ -333,6 +334,10 @@ $('txt').addEventListener('keydown',function(e){if(e.key==='Enter')send();});
 setMode('chat');
 
 /* posts */
+function isPol(p){
+  var c=(p.category||'').trim();
+  return c.indexOf('سیاس')>-1 || c.indexOf('سياس')>-1 || c.toLowerCase().indexOf('pol')>-1;
+}
 function buildCard(p){
   var d=document.createElement('div');d.className='card';
   if(p.category){var s=document.createElement('span');s.className='tag';s.textContent=p.category;d.appendChild(s);}
@@ -349,15 +354,18 @@ function buildCard(p){
 }
 function show(items){
   var list=$('list');list.innerHTML='';
-  if(!items.length){list.innerHTML='<div class="card">پوسټ نشته.</div>';return;}
-  items.forEach(function(p){list.appendChild(buildCard(p));});
+  var qv=($('q').value||'').toLowerCase();
+  var filtered=items.filter(function(p){
+    if(isPol(p))return false;
+    if(!qv)return true;
+    return (p.title+' '+p.body).toLowerCase().indexOf(qv)>-1;
+  });
+  if(!filtered.length){list.innerHTML='<div class="card">پوسټ نشته.</div>';return;}
+  filtered.forEach(function(p){list.appendChild(buildCard(p));});
 }
 function renderPol(){
   var box=$('pol-list');box.innerHTML='';
-  var items=all.filter(function(p){
-    var c=(p.category||'').trim();
-    return c.indexOf('سیاس')>-1 || c.toLowerCase().indexOf('pol')>-1;
-  });
+  var items=all.filter(isPol);
   if(!items.length){box.innerHTML='<div class="card">د سیاسي پرمختګونو پوسټ لا نشته.</div>';return;}
   items.forEach(function(p){box.appendChild(buildCard(p));});
 }
@@ -384,10 +392,7 @@ function loadPosts(){
 }
 loadPosts();
 window.addEventListener('online',loadPosts);
-$('q').addEventListener('input',function(e){
-  var v=e.target.value.toLowerCase();
-  show(all.filter(function(p){return (p.title+' '+p.body).toLowerCase().indexOf(v)>-1;}));
-});
+$('q').addEventListener('input',function(){show(all);});
 </script>
 </body>
 </html>
@@ -402,12 +407,13 @@ const ADMIN = `<!DOCTYPE html>
 <style>
 body{font-family:sans-serif;background:#f7f8fc;margin:0;color:#111827}
 header{background:#0f766e;color:#fff;padding:20px;text-align:center;font-size:20px}
-input,textarea{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:1px solid #d1d5db;border-radius:10px;font-size:16px}
+input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:1px solid #d1d5db;border-radius:10px;font-size:16px;background:#fff}
 textarea{height:140px}
 button{background:#0f766e;color:#fff;border:0;padding:12px 18px;border-radius:10px;font-size:16px}
 button.del{background:#b91c1c;padding:6px 12px;font-size:14px}
 button.gray{background:#6b7280;padding:8px 14px;font-size:14px}
 .card{background:#fff;margin:12px;padding:16px;border-radius:12px;box-shadow:0 1px 4px #0002}
+.cat-badge{display:inline-block;background:#ccfbf1;color:#0f766e;padding:2px 10px;border-radius:20px;font-size:12px;margin-bottom:6px}
 #prev{display:none;width:100%;border-radius:10px;margin:8px 0}
 .thumb{width:100%;max-height:160px;object-fit:cover;border-radius:8px;margin:6px 0;display:block}
 </style>
@@ -417,7 +423,14 @@ button.gray{background:#6b7280;padding:8px 14px;font-size:14px}
 <div class="card">
 <input id="key" type="password" placeholder="پټنوم">
 <input id="title" placeholder="سرلیک">
-<input id="cat" placeholder="کټګوري (سیاسي، ساینس، سپورټ، هنر...)">
+<select id="cat">
+  <option value="بیارغونه">🏗️ بیارغونه (د بیارغونې نشرات)</option>
+  <option value="سیاسي پرمختګونه">🏛️ سیاسي پرمختګونه</option>
+  <option value="ساینس">🔬 ساینس</option>
+  <option value="سپورټ">⚽ سپورټ</option>
+  <option value="هنر">🎨 هنر</option>
+  <option value="عمومي">📌 عمومي</option>
+</select>
 <textarea id="body" placeholder="متن"></textarea>
 <input id="file" type="file" accept="image/*">
 <img id="prev" alt="">
@@ -463,6 +476,10 @@ function load(){
     list.innerHTML='';
     items.forEach(function(p){
       var d=document.createElement('div');d.className='card';
+      if(p.category){
+        var cb=document.createElement('span');cb.className='cat-badge';cb.textContent=p.category;
+        d.appendChild(cb);d.appendChild(document.createElement('br'));
+      }
       var h=document.createElement('b');h.textContent=p.title;
       d.appendChild(h);
       if(p.image_id){
@@ -499,7 +516,6 @@ document.getElementById('pub').onclick=function(){
     document.getElementById('msg').textContent=j.ok?'خپور شو ✅':('تېروتنه: '+(j.error||''));
     if(j.ok){
       document.getElementById('title').value='';
-      document.getElementById('cat').value='';
       document.getElementById('body').value='';
       resetImg();
       load();
