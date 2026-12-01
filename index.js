@@ -26,6 +26,7 @@ input,textarea{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border
   <span>افغانستان؛ د پرمختګ او ابادۍ په لور...!</span>
 </header>
 <div class="wrap"><input id="q" placeholder="لټون..."></div>
+<div id="offline" style="display:none;background:#fef3c7;color:#92400e;padding:8px;text-align:center;font-size:14px">آفلاین یاست؛ ساتل شوي پوسټونه ښکاري</div>
 <div id="list"></div>
 <script>
 var all=[];
@@ -50,7 +51,40 @@ function show(items){
     list.appendChild(d);
   });
 }
-fetch('/api/posts').then(function(r){return r.json()}).then(function(x){all=x;show(all);});
+function prefetchImages(items){
+  if(!('caches' in window)) return;
+  if(navigator.connection && navigator.connection.saveData) return;
+  caches.open('img-v1').then(function(c){
+    items.filter(function(p){return p.image_id;}).slice(0,10).forEach(function(p){
+      var u='/img/'+p.image_id;
+      c.match(u).then(function(h){ if(!h){ c.add(u).catch(function(){}); } });
+    });
+  }).catch(function(){});
+}
+function loadPosts(){
+  fetch('/api/posts').then(function(r){
+    if(!r.ok) throw new Error('bad');
+    return r.json();
+  }).then(function(x){
+    all=x;
+    try{localStorage.setItem('posts_cache',JSON.stringify(x));}catch(e){}
+    document.getElementById('offline').style.display='none';
+    show(all);
+    prefetchImages(x);
+  }).catch(function(){
+    var saved=null;
+    try{saved=JSON.parse(localStorage.getItem('posts_cache')||'null');}catch(e){}
+    if(saved&&saved.length){
+      all=saved;
+      show(all);
+      document.getElementById('offline').style.display='block';
+    }else{
+      document.getElementById('list').innerHTML='<div class="card">انټرنیټ نشته. لومړی یو ځل د انټرنیټ سره اپ خلاص کړئ.</div>';
+    }
+  });
+}
+loadPosts();
+window.addEventListener('online',loadPosts);
 document.getElementById('q').addEventListener('input',function(e){
   var v=e.target.value.toLowerCase();
   show(all.filter(function(p){return (p.title+' '+p.body).toLowerCase().indexOf(v)>-1;}));
