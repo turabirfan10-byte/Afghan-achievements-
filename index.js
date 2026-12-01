@@ -132,6 +132,9 @@ function isAdminUser(u) {
   return adminNorm.includes(ph);
 }
 
+/* جدولونه یوازې یو ځل (د هر worker instance لپاره) جوړیږي */
+let tablesReady = false;
+
 async function ensureTables(db) {
   await db.prepare(`
     CREATE TABLE IF NOT EXISTS auth_users (
@@ -151,6 +154,24 @@ async function ensureTables(db) {
       content TEXT NOT NULL,
       image_data TEXT,
       created_at TEXT NOT NULL
+    )
+  `).run();
+
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS images (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      data TEXT NOT NULL
+    )
+  `).run();
+
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS posts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      category TEXT,
+      image_id INTEGER,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
     )
   `).run();
 
@@ -454,7 +475,7 @@ async function loginWithPhone() {
   $('btnLoginPhone').disabled = true;
   $('gateErr').textContent = 'د ننوتلو په حال کې...';
   var ctrl = new AbortController();
-  var tid = setTimeout(function() { ctrl.abort(); }, 15000);
+  var tid = setTimeout(function() { ctrl.abort(); }, 30000);
   try {
     var r = await fetch('/api/auth/phone-login', {
       method: 'POST',
@@ -463,10 +484,18 @@ async function loginWithPhone() {
       signal: ctrl.signal
     });
     clearTimeout(tid);
-    var j = await r.json();
+    var txt = await r.text();
+    var j;
+    try {
+      j = JSON.parse(txt);
+    } catch (e2) {
+      $('btnLoginPhone').disabled = false;
+      $('gateErr').textContent = 'سرور تېروتنه (' + r.status + '): ' + txt.slice(0, 120);
+      return;
+    }
     $('btnLoginPhone').disabled = false;
     if (!r.ok || !j.ok) {
-      $('gateErr').textContent = j.error || 'ننوتل ناکام شو';
+      $('gateErr').textContent = j.error || ('ننوتل ناکام شو (' + r.status + ')');
       return;
     }
     authToken = j.token;
@@ -483,7 +512,11 @@ async function loginWithPhone() {
   } catch (e) {
     clearTimeout(tid);
     $('btnLoginPhone').disabled = false;
-    $('gateErr').textContent = 'د شبکې اړیکه ونه شوه؛ VPN یا انټرنیټ وګورئ.';
+    if (e && e.name === 'AbortError') {
+      $('gateErr').textContent = 'وخت پای ته ورسید؛ انټرنیټ یا VPN ورو دی. بیا هڅه وکړئ.';
+    } else {
+      $('gateErr').textContent = 'د شبکې اړیکه ونه شوه؛ VPN یا انټرنیټ وګورئ.';
+    }
   }
 }
 
@@ -511,19 +544,23 @@ async function submitName() {
     $('nameErr').textContent = 'نوم باید لږ تر لږه ۲ توري وي';
     return;
   }
-  var r = await fetch('/api/profile', {
-    method: 'POST',
-    headers: authHeaders(),
-    body: JSON.stringify({ display_name: nm })
-  });
-  var j = await r.json();
-  if (!r.ok || !j.ok) {
-    $('nameErr').textContent = j.error || 'نوم خوندي نشو';
-    return;
+  try {
+    var r = await fetch('/api/profile', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ display_name: nm })
+    });
+    var j = await r.json();
+    if (!r.ok || !j.ok) {
+      $('nameErr').textContent = j.error || 'نوم خوندي نشو';
+      return;
+    }
+    me.display_name = j.display_name;
+    $('nameErr').textContent = '';
+    unlockApp();
+  } catch (e) {
+    $('nameErr').textContent = 'د شبکې اړیکه ونه شوه؛ بیا هڅه وکړئ.';
   }
-  me.display_name = j.display_name;
-  $('nameErr').textContent = '';
-  unlockApp();
 }
 
 function unlockApp() {
@@ -1033,261 +1070,271 @@ load();
 </body>
 </html>`;
 
+async function handle(request, env) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+
+  if (env.DB && !tablesReady) {
+    try {
+      await ensureTables(env.DB);
+      tablesReady = true;
+    } catch (e) {
+      return jsonRes({ ok: false, error: "DB error: " + e.message }, 500);
+    }
+  }
+
+  if (path === "/.well-known/assetlinks.json") {
+    return Response.json([{
+      relation: ["delegate_permission/common.handle_all_urls"],
+      target: {
+        namespace: "android_app",
+        package_name: "dev.workers.turabirfan10.afghan_achievements.twa",
+        sha256_cert_fingerprints: [
+          "ED:FE:22:DF:F6:76:6D:B6:55:0F:9F:64:27:53:8B:2F:5C:5D:5E:E7:6D:16:2B:CE:88:E8:18:B2:F7:53:6B:66",
+          "3F:F6:72:8D:48:84:AE:42:13:F1:A5:36:4D:80:F0:2D:77:0D:B3:4E:D2:16:33:69:1B:AB:80:EA:67:E6:8C:38"
+        ]
+      }
+    }]);
+  }
+
+  if (
+    env.ASSETS && path !== "/" && path !== "/admin" &&
+    !path.startsWith("/api/") && !path.startsWith("/img/") && !path.startsWith("/msg-img/")
+  ) {
+    const assetRes = await env.ASSETS.fetch(request);
+    if (assetRes.status !== 404) return assetRes;
+  }
+
+  /* 1. Direct Phone Login (No OTP, No Email, No Domain required) */
+  if (path === "/api/auth/phone-login" && request.method === "POST") {
+    if (!env.DB) return jsonRes({ ok: false, error: "DB نه دی وصل" }, 500);
+    let b;
+    try { b = await request.json(); } catch (e) { return jsonRes({ ok: false, error: "تېروتنه" }, 400); }
+    const phone = normalizePhone(b.phone);
+    if (!phone || phone.length < 7) {
+      return jsonRes({ ok: false, error: "مهرباني وکړئ سم د تلیفون نمبر ولیکئ" }, 400);
+    }
+
+    const token = crypto.randomUUID() + "-" + crypto.randomUUID();
+    const now = new Date().toISOString();
+    let u = await env.DB.prepare("SELECT * FROM auth_users WHERE phone = ?").bind(phone).first();
+    let needsName = false;
+
+    if (!u) {
+      needsName = true;
+      const defName = phone.slice(-6) || "کاروونکی";
+      const ins = await env.DB.prepare(
+        "INSERT INTO auth_users (phone, display_name, session_token, created_at) VALUES (?, ?, ?, ?)"
+      ).bind(phone, defName, token, now).run();
+      u = { id: ins.meta.last_row_id, phone, display_name: defName };
+    } else {
+      await env.DB.prepare("UPDATE auth_users SET session_token = ? WHERE id = ?")
+        .bind(token, u.id).run();
+    }
+
+    return jsonRes({
+      ok: true,
+      token,
+      needs_name: needsName,
+      user: {
+        id: u.id,
+        phone: u.phone,
+        display_name: u.display_name,
+        is_admin: isAdminUser(u)
+      }
+    });
+  }
+
+  /* 2. Session & Profile */
+  if (path === "/api/me" && request.method === "GET") {
+    const u = await getAuthUser(request, env.DB);
+    if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
+    return jsonRes({
+      ok: true,
+      user: {
+        id: u.id,
+        phone: u.phone || "",
+        display_name: u.display_name,
+        is_admin: isAdminUser(u)
+      }
+    });
+  }
+
+  if (path === "/api/profile" && request.method === "POST") {
+    const u = await getAuthUser(request, env.DB);
+    if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
+    let b;
+    try { b = await request.json(); } catch (e) { return jsonRes({ ok: false, error: "تېروتنه" }, 400); }
+    const nm = String(b.display_name || "").trim().slice(0, 50);
+    if (nm.length < 2) return jsonRes({ ok: false, error: "نوم باید لږ تر لږه ۲ توري وي" }, 400);
+    await env.DB.prepare("UPDATE auth_users SET display_name = ? WHERE id = ?").bind(nm, u.id).run();
+    return jsonRes({ ok: true, display_name: nm });
+  }
+
+  /* 3. Search Users & Direct Messages */
+  if (path === "/api/dm/users" && request.method === "GET") {
+    const u = await getAuthUser(request, env.DB);
+    if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
+    const q = String(url.searchParams.get("q") || "").trim();
+    let res;
+    if (q) {
+      const like = `%${q}%`;
+      res = await env.DB.prepare(
+        "SELECT id, display_name, phone FROM auth_users WHERE id != ? AND (display_name LIKE ? OR phone LIKE ?) ORDER BY display_name ASC LIMIT 40"
+      ).bind(u.id, like, like).all();
+    } else {
+      res = await env.DB.prepare(
+        "SELECT id, display_name, phone FROM auth_users WHERE id != ? ORDER BY id DESC LIMIT 40"
+      ).bind(u.id).all();
+    }
+    return jsonRes({ ok: true, users: res.results || [] });
+  }
+
+  if (path === "/api/dm/conversations" && request.method === "GET") {
+    const u = await getAuthUser(request, env.DB);
+    if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
+    const res = await env.DB.prepare(`
+      SELECT
+        a.id, a.display_name, a.phone,
+        (SELECT content FROM dm_messages
+         WHERE (sender_id = ? AND receiver_id = a.id) OR (sender_id = a.id AND receiver_id = ?)
+         ORDER BY id DESC LIMIT 1) AS last_message,
+        (SELECT CASE WHEN image_data IS NOT NULL AND image_data != '' THEN 1 ELSE 0 END FROM dm_messages
+         WHERE (sender_id = ? AND receiver_id = a.id) OR (sender_id = a.id AND receiver_id = ?)
+         ORDER BY id DESC LIMIT 1) AS last_has_image,
+        (SELECT created_at FROM dm_messages
+         WHERE (sender_id = ? AND receiver_id = a.id) OR (sender_id = a.id AND receiver_id = ?)
+         ORDER BY id DESC LIMIT 1) AS last_time
+      FROM auth_users a
+      WHERE a.id != ?
+        AND EXISTS (
+          SELECT 1 FROM dm_messages m
+          WHERE (m.sender_id = ? AND m.receiver_id = a.id) OR (m.sender_id = a.id AND m.receiver_id = ?)
+        )
+      ORDER BY last_time DESC
+    `).bind(u.id, u.id, u.id, u.id, u.id, u.id, u.id, u.id, u.id).all();
+    return jsonRes({ ok: true, conversations: res.results || [] });
+  }
+
+  if (path === "/api/dm/messages" && request.method === "GET") {
+    const u = await getAuthUser(request, env.DB);
+    if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
+    const peerId = Number(url.searchParams.get("user_id") || 0);
+    if (!peerId) return jsonRes({ ok: false, error: "Invalid user_id" }, 400);
+    const res = await env.DB.prepare(`
+      SELECT id, sender_id, receiver_id, content, image_data, created_at
+      FROM dm_messages
+      WHERE (sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)
+      ORDER BY id ASC LIMIT 200
+    `).bind(u.id, peerId, peerId, u.id).all();
+    return jsonRes({ ok: true, messages: res.results || [] });
+  }
+
+  if (path === "/api/dm/messages" && request.method === "POST") {
+    const u = await getAuthUser(request, env.DB);
+    if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
+    let b;
+    try { b = await request.json(); } catch (e) { return jsonRes({ ok: false, error: "تېروتنه" }, 400); }
+    const receiverId = Number(b.receiver_id || 0);
+    const content = String(b.content || "").trim().slice(0, 2000);
+    const imageData = typeof b.image_data === "string" && b.image_data.startsWith("data:image/") && b.image_data.length < 1100000 ? b.image_data : "";
+    if (!receiverId || receiverId === u.id || (!content && !imageData)) {
+      return jsonRes({ ok: false, error: "پیغام یا ترلاسه کوونکی ناسم دی" }, 400);
+    }
+    const now = new Date().toISOString();
+    await env.DB.prepare("INSERT INTO dm_messages (sender_id, receiver_id, content, image_data, created_at) VALUES (?, ?, ?, ?, ?)")
+      .bind(u.id, receiverId, content, imageData || null, now).run();
+    return jsonRes({ ok: true });
+  }
+
+  if (path === "/api/admin/dm-messages" && request.method === "GET") {
+    const u = await getAuthUser(request, env.DB);
+    if (!isAdminUser(u)) {
+      return jsonRes({ ok: false, error: "یوازې ادمین ته اجازه شته" }, 403);
+    }
+    const res = await env.DB.prepare(`
+      SELECT
+        m.id, m.content, m.image_data, m.created_at,
+        s.display_name AS sender_name, s.phone AS sender_phone,
+        r.display_name AS receiver_name, r.phone AS receiver_phone
+      FROM dm_messages m
+      JOIN auth_users s ON m.sender_id = s.id
+      JOIN auth_users r ON m.receiver_id = r.id
+      ORDER BY m.id DESC LIMIT 300
+    `).all();
+    return jsonRes({ ok: true, messages: res.results || [] });
+  }
+
+  /* Existing Posts & AI Routes */
+  if (path.startsWith("/img/")) {
+    const id = parseInt(path.slice(5), 10);
+    if (!id) return new Response("Not found", { status: 404 });
+    const row = await env.DB.prepare("SELECT data FROM images WHERE id = ?").bind(id).first();
+    if (!row) return new Response("Not found", { status: 404 });
+    const bin = atob(row.data);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Response(bytes, {
+      headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=31536000, immutable" },
+    });
+  }
+
+  if (path === "/api/posts") {
+    const { results } = await env.DB.prepare(
+      "SELECT id, title, body, category, image_id, created_at FROM posts ORDER BY id DESC LIMIT 100"
+    ).all();
+    return Response.json(results);
+  }
+
+  if (path === "/api/add" && request.method === "POST") {
+    const b = await request.json();
+    if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) {
+      return Response.json({ ok: false, error: "پټنوم غلط دی" }, { status: 401 });
+    }
+    const title = (b.title || "").trim();
+    const body = (b.body || "").trim();
+    if (!title || !body) return Response.json({ ok: false, error: "سرلیک او متن ولیکئ" }, { status: 400 });
+    let imageId = null;
+    if (b.image) {
+      const prefix = "data:image/jpeg;base64,";
+      if (typeof b.image !== "string" || !b.image.startsWith(prefix) || b.image.length > 1200000) {
+        return Response.json({ ok: false, error: "عکس ډېر لوی دی" }, { status: 400 });
+      }
+      const r = await env.DB.prepare("INSERT INTO images (data) VALUES (?)")
+        .bind(b.image.slice(prefix.length)).run();
+      imageId = r.meta.last_row_id;
+    }
+    await env.DB.prepare("INSERT INTO posts (title, body, category, image_id) VALUES (?, ?, ?, ?)")
+      .bind(title, body, (b.category || "").trim(), imageId).run();
+    return Response.json({ ok: true });
+  }
+
+  if (path === "/api/delete" && request.method === "POST") {
+    const b = await request.json();
+    if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) {
+      return Response.json({ ok: false, error: "پټنوم غلط دی" }, { status: 401 });
+    }
+    const p = await env.DB.prepare("SELECT image_id FROM posts WHERE id = ?").bind(b.id).first();
+    await env.DB.prepare("DELETE FROM posts WHERE id = ?").bind(b.id).run();
+    if (p && p.image_id) {
+      await env.DB.prepare("DELETE FROM images WHERE id = ?").bind(p.image_id).run();
+    }
+    return Response.json({ ok: true });
+  }
+
+  if (path === "/api/ai" && request.method === "POST") return handleAI(request, env);
+
+  if (path === "/admin") return html(ADMIN);
+  return html(PAGE);
+}
+
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
-    const path = url.pathname;
-
-    if (env.DB) {
-      try {
-        await ensureTables(env.DB);
-      } catch (e) {
-        return jsonRes({ ok: false, error: "DB error: " + e.message }, 500);
-      }
+    try {
+      return await handle(request, env);
+    } catch (e) {
+      /* هر ډول سرور تېروتنه تل په JSON بڼه کلاینټ ته ورکول کیږي */
+      return jsonRes({ ok: false, error: "Server error: " + (e && e.message ? e.message : String(e)) }, 500);
     }
-
-    if (path === "/.well-known/assetlinks.json") {
-      return Response.json([{
-        relation: ["delegate_permission/common.handle_all_urls"],
-        target: {
-          namespace: "android_app",
-          package_name: "dev.workers.turabirfan10.afghan_achievements.twa",
-          sha256_cert_fingerprints: [
-            "ED:FE:22:DF:F6:76:6D:B6:55:0F:9F:64:27:53:8B:2F:5C:5D:5E:E7:6D:16:2B:CE:88:E8:18:B2:F7:53:6B:66",
-            "3F:F6:72:8D:48:84:AE:42:13:F1:A5:36:4D:80:F0:2D:77:0D:B3:4E:D2:16:33:69:1B:AB:80:EA:67:E6:8C:38"
-          ]
-        }
-      }]);
-    }
-
-    if (
-      env.ASSETS && path !== "/" && path !== "/admin" &&
-      !path.startsWith("/api/") && !path.startsWith("/img/") && !path.startsWith("/msg-img/")
-    ) {
-      const assetRes = await env.ASSETS.fetch(request);
-      if (assetRes.status !== 404) return assetRes;
-    }
-
-    /* 1. Direct Phone Login (No OTP, No Email, No Domain required) */
-    if (path === "/api/auth/phone-login" && request.method === "POST") {
-      if (!env.DB) return jsonRes({ ok: false, error: "DB نه دی وصل" }, 500);
-      let b;
-      try { b = await request.json(); } catch (e) { return jsonRes({ ok: false, error: "تېروتنه" }, 400); }
-      const phone = normalizePhone(b.phone);
-      if (!phone || phone.length < 7) {
-        return jsonRes({ ok: false, error: "مهرباني وکړئ سم د تلیفون نمبر ولیکئ" }, 400);
-      }
-
-      const token = crypto.randomUUID() + "-" + crypto.randomUUID();
-      const now = new Date().toISOString();
-      let u = await env.DB.prepare("SELECT * FROM auth_users WHERE phone = ?").bind(phone).first();
-      let needsName = false;
-
-      if (!u) {
-        needsName = true;
-        const defName = phone.slice(-6) || "کاروونکی";
-        const ins = await env.DB.prepare(
-          "INSERT INTO auth_users (phone, display_name, session_token, created_at) VALUES (?, ?, ?, ?)"
-        ).bind(phone, defName, token, now).run();
-        u = { id: ins.meta.last_row_id, phone, display_name: defName };
-      } else {
-        await env.DB.prepare("UPDATE auth_users SET session_token = ? WHERE id = ?")
-          .bind(token, u.id).run();
-      }
-
-      return jsonRes({
-        ok: true,
-        token,
-        needs_name: needsName,
-        user: {
-          id: u.id,
-          phone: u.phone,
-          display_name: u.display_name,
-          is_admin: isAdminUser(u)
-        }
-      });
-    }
-
-    /* 2. Session & Profile */
-    if (path === "/api/me" && request.method === "GET") {
-      const u = await getAuthUser(request, env.DB);
-      if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
-      return jsonRes({
-        ok: true,
-        user: {
-          id: u.id,
-          phone: u.phone || "",
-          display_name: u.display_name,
-          is_admin: isAdminUser(u)
-        }
-      });
-    }
-
-    if (path === "/api/profile" && request.method === "POST") {
-      const u = await getAuthUser(request, env.DB);
-      if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
-      let b;
-      try { b = await request.json(); } catch (e) { return jsonRes({ ok: false, error: "تېروتنه" }, 400); }
-      const nm = String(b.display_name || "").trim().slice(0, 50);
-      if (nm.length < 2) return jsonRes({ ok: false, error: "نوم باید لږ تر لږه ۲ توري وي" }, 400);
-      await env.DB.prepare("UPDATE auth_users SET display_name = ? WHERE id = ?").bind(nm, u.id).run();
-      return jsonRes({ ok: true, display_name: nm });
-    }
-
-    /* 3. Search Users & Direct Messages */
-    if (path === "/api/dm/users" && request.method === "GET") {
-      const u = await getAuthUser(request, env.DB);
-      if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
-      const q = String(url.searchParams.get("q") || "").trim();
-      let res;
-      if (q) {
-        const like = `%${q}%`;
-        res = await env.DB.prepare(
-          "SELECT id, display_name, phone FROM auth_users WHERE id != ? AND (display_name LIKE ? OR phone LIKE ?) ORDER BY display_name ASC LIMIT 40"
-        ).bind(u.id, like, like).all();
-      } else {
-        res = await env.DB.prepare(
-          "SELECT id, display_name, phone FROM auth_users WHERE id != ? ORDER BY id DESC LIMIT 40"
-        ).bind(u.id).all();
-      }
-      return jsonRes({ ok: true, users: res.results || [] });
-    }
-
-    if (path === "/api/dm/conversations" && request.method === "GET") {
-      const u = await getAuthUser(request, env.DB);
-      if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
-      const res = await env.DB.prepare(`
-        SELECT
-          a.id, a.display_name, a.phone,
-          (SELECT content FROM dm_messages
-           WHERE (sender_id = ? AND receiver_id = a.id) OR (sender_id = a.id AND receiver_id = ?)
-           ORDER BY id DESC LIMIT 1) AS last_message,
-          (SELECT CASE WHEN image_data IS NOT NULL AND image_data != '' THEN 1 ELSE 0 END FROM dm_messages
-           WHERE (sender_id = ? AND receiver_id = a.id) OR (sender_id = a.id AND receiver_id = ?)
-           ORDER BY id DESC LIMIT 1) AS last_has_image,
-          (SELECT created_at FROM dm_messages
-           WHERE (sender_id = ? AND receiver_id = a.id) OR (sender_id = a.id AND receiver_id = ?)
-           ORDER BY id DESC LIMIT 1) AS last_time
-        FROM auth_users a
-        WHERE a.id != ?
-          AND EXISTS (
-            SELECT 1 FROM dm_messages m
-            WHERE (m.sender_id = ? AND m.receiver_id = a.id) OR (m.sender_id = a.id AND m.receiver_id = ?)
-          )
-        ORDER BY last_time DESC
-      `).bind(u.id, u.id, u.id, u.id, u.id, u.id, u.id, u.id, u.id).all();
-      return jsonRes({ ok: true, conversations: res.results || [] });
-    }
-
-    if (path === "/api/dm/messages" && request.method === "GET") {
-      const u = await getAuthUser(request, env.DB);
-      if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
-      const peerId = Number(url.searchParams.get("user_id") || 0);
-      if (!peerId) return jsonRes({ ok: false, error: "Invalid user_id" }, 400);
-      const res = await env.DB.prepare(`
-        SELECT id, sender_id, receiver_id, content, image_data, created_at
-        FROM dm_messages
-        WHERE (sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)
-        ORDER BY id ASC LIMIT 200
-      `).bind(u.id, peerId, peerId, u.id).all();
-      return jsonRes({ ok: true, messages: res.results || [] });
-    }
-
-    if (path === "/api/dm/messages" && request.method === "POST") {
-      const u = await getAuthUser(request, env.DB);
-      if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
-      let b;
-      try { b = await request.json(); } catch (e) { return jsonRes({ ok: false, error: "تېروتنه" }, 400); }
-      const receiverId = Number(b.receiver_id || 0);
-      const content = String(b.content || "").trim().slice(0, 2000);
-      const imageData = typeof b.image_data === "string" && b.image_data.startsWith("data:image/") && b.image_data.length < 1100000 ? b.image_data : "";
-      if (!receiverId || receiverId === u.id || (!content && !imageData)) {
-        return jsonRes({ ok: false, error: "پیغام یا ترلاسه کوونکی ناسم دی" }, 400);
-      }
-      const now = new Date().toISOString();
-      await env.DB.prepare("INSERT INTO dm_messages (sender_id, receiver_id, content, image_data, created_at) VALUES (?, ?, ?, ?, ?)")
-        .bind(u.id, receiverId, content, imageData || null, now).run();
-      return jsonRes({ ok: true });
-    }
-
-    if (path === "/api/admin/dm-messages" && request.method === "GET") {
-      const u = await getAuthUser(request, env.DB);
-      if (!isAdminUser(u)) {
-        return jsonRes({ ok: false, error: "یوازې ادمین ته اجازه شته" }, 403);
-      }
-      const res = await env.DB.prepare(`
-        SELECT
-          m.id, m.content, m.image_data, m.created_at,
-          s.display_name AS sender_name, s.phone AS sender_phone,
-          r.display_name AS receiver_name, r.phone AS receiver_phone
-        FROM dm_messages m
-        JOIN auth_users s ON m.sender_id = s.id
-        JOIN auth_users r ON m.receiver_id = r.id
-        ORDER BY m.id DESC LIMIT 300
-      `).all();
-      return jsonRes({ ok: true, messages: res.results || [] });
-    }
-
-    /* Existing Posts & AI Routes */
-    if (path.startsWith("/img/")) {
-      const id = parseInt(path.slice(5), 10);
-      if (!id) return new Response("Not found", { status: 404 });
-      const row = await env.DB.prepare("SELECT data FROM images WHERE id = ?").bind(id).first();
-      if (!row) return new Response("Not found", { status: 404 });
-      const bin = atob(row.data);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new Response(bytes, {
-        headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=31536000, immutable" },
-      });
-    }
-
-    if (path === "/api/posts") {
-      const { results } = await env.DB.prepare(
-        "SELECT id, title, body, category, image_id, created_at FROM posts ORDER BY id DESC LIMIT 100"
-      ).all();
-      return Response.json(results);
-    }
-
-    if (path === "/api/add" && request.method === "POST") {
-      const b = await request.json();
-      if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) {
-        return Response.json({ ok: false, error: "پټنوم غلط دی" }, { status: 401 });
-      }
-      const title = (b.title || "").trim();
-      const body = (b.body || "").trim();
-      if (!title || !body) return Response.json({ ok: false, error: "سرلیک او متن ولیکئ" }, { status: 400 });
-      let imageId = null;
-      if (b.image) {
-        const prefix = "data:image/jpeg;base64,";
-        if (typeof b.image !== "string" || !b.image.startsWith(prefix) || b.image.length > 1200000) {
-          return Response.json({ ok: false, error: "عکس ډېر لوی دی" }, { status: 400 });
-        }
-        const r = await env.DB.prepare("INSERT INTO images (data) VALUES (?)")
-          .bind(b.image.slice(prefix.length)).run();
-        imageId = r.meta.last_row_id;
-      }
-      await env.DB.prepare("INSERT INTO posts (title, body, category, image_id) VALUES (?, ?, ?, ?)")
-        .bind(title, body, (b.category || "").trim(), imageId).run();
-      return Response.json({ ok: true });
-    }
-
-    if (path === "/api/delete" && request.method === "POST") {
-      const b = await request.json();
-      if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) {
-        return Response.json({ ok: false, error: "پټنوم غلط دی" }, { status: 401 });
-      }
-      const p = await env.DB.prepare("SELECT image_id FROM posts WHERE id = ?").bind(b.id).first();
-      await env.DB.prepare("DELETE FROM posts WHERE id = ?").bind(b.id).run();
-      if (p && p.image_id) {
-        await env.DB.prepare("DELETE FROM images WHERE id = ?").bind(p.image_id).run();
-      }
-      return Response.json({ ok: true });
-    }
-
-    if (path === "/api/ai" && request.method === "POST") return handleAI(request, env);
-
-    if (path === "/admin") return html(ADMIN);
-    return html(PAGE);
   },
 }; 
