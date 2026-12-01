@@ -140,36 +140,42 @@ function isAdminUser(u) {
 }
 
 async function ensureTables(db) {
-  await db.batch([
-    db.prepare(`
-      CREATE TABLE IF NOT EXISTS auth_users (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        email TEXT UNIQUE,
-        phone TEXT UNIQUE,
-        display_name TEXT NOT NULL,
-        session_token TEXT,
-        created_at TEXT
-      )
-    `),
-    db.prepare(`
-      CREATE TABLE IF NOT EXISTS dm_messages (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        sender_id INTEGER NOT NULL,
-        receiver_id INTEGER NOT NULL,
-        content TEXT NOT NULL,
-        image_data TEXT,
-        created_at TEXT NOT NULL
-      )
-    `)
-  ]);
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS auth_users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      email TEXT,
+      phone TEXT,
+      display_name TEXT NOT NULL,
+      session_token TEXT,
+      created_at TEXT
+    )
+  `).run();
+
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS dm_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      sender_id INTEGER NOT NULL,
+      receiver_id INTEGER NOT NULL,
+      content TEXT NOT NULL,
+      image_data TEXT,
+      created_at TEXT NOT NULL
+    )
+  `).run();
+
   try {
-    await db.prepare("ALTER TABLE auth_users ADD COLUMN phone TEXT").run();
+    const cols = await db.prepare("PRAGMA table_info(auth_users)").all();
+    const names = (cols.results || []).map(c => c.name);
+    if (!names.includes("phone")) {
+      await db.prepare("ALTER TABLE auth_users ADD COLUMN phone TEXT").run();
+    }
   } catch (e) {}
+
   try {
-    await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_auth_users_phone ON auth_users(phone)").run();
-  } catch (e) {}
-  try {
-    await db.prepare("ALTER TABLE dm_messages ADD COLUMN image_data TEXT").run();
+    const dmCols = await db.prepare("PRAGMA table_info(dm_messages)").all();
+    const dmNames = (dmCols.results || []).map(c => c.name);
+    if (!dmNames.includes("image_data")) {
+      await db.prepare("ALTER TABLE dm_messages ADD COLUMN image_data TEXT").run();
+    }
   } catch (e) {}
 }
 
@@ -480,7 +486,7 @@ async function loginWithPhone() {
     }
   } catch (e) {
     $('btnLoginPhone').disabled = false;
-    $('gateErr').textContent = 'انټرنیټ ستونزه';
+    $('gateErr').textContent = 'د شبکې اړیکه ونه شوه؛ VPN یا انټرنیټ وګورئ.';
   }
 }
 
