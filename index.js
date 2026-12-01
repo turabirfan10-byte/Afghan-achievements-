@@ -129,13 +129,6 @@ async function ensureTables(db) {
       )
     `),
     db.prepare(`
-      CREATE TABLE IF NOT EXISTS otp_codes (
-        email TEXT PRIMARY KEY,
-        code TEXT NOT NULL,
-        expires_at INTEGER NOT NULL
-      )
-    `),
-    db.prepare(`
       CREATE TABLE IF NOT EXISTS dm_messages (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         sender_id INTEGER NOT NULL,
@@ -222,7 +215,7 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 #inp input{margin:0;background:#1e293b;color:#fff;border:1px solid #334155;border-radius:24px}
 #send{background:var(--a);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:20px;flex-shrink:0}
 
-/* OTP Gate & DM Styles */
+/* Auth Gate & DM Styles */
 #authGate{position:fixed;inset:0;background:#0f172a;color:#f8fafc;z-index:90;display:flex;align-items:center;justify-content:center;padding:16px}
 .gate-box{width:100%;max-width:420px;background:#1e293b;border:1px solid #334155;border-radius:16px;padding:24px 18px;text-align:center}
 .gate-box h2{margin:0 0 8px;color:#38bdf8;font-size:20px}
@@ -247,29 +240,20 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 </head>
 <body>
 
-<!-- OTP Login & Name Gate -->
+<!-- Direct Gmail Login & Name Gate -->
 <div id="authGate">
   <div id="stepEmail" class="gate-box">
     <h2>د افغانستان بیارغونه</h2>
-    <p>د ننوتلو لپاره خپل جیمیل ولیکئ؛ موږ به ستاسو جیمیل ته ۶ عددي کوډ (OTP) درولېږو.</p>
-    <input id="gateEmailInput" type="email" placeholder="example@gmail.com" dir="ltr">
-    <button id="btnSendOtp" class="btn-p" style="width:100%;margin-top:10px;" onclick="requestOtp()">کوډ ولېږئ</button>
+    <p>د ننوتلو لپاره خپل جیمیل ولیکئ ترڅو حساب مو جوړ یا پرانیستل شي.</p>
+    <input id="gateEmailInput" type="email" placeholder="example@gmail.com" dir="ltr" onkeydown="if(event.key==='Enter') loginWithGmail()">
+    <button id="btnLoginEmail" class="btn-p" style="width:100%;margin-top:10px;" onclick="loginWithGmail()">په جیمیل ننوځئ</button>
     <div id="gateErr" style="color:#f87171;font-size:13px;margin-top:12px;"></div>
-  </div>
-
-  <div id="stepOtp" class="gate-box" style="display:none;">
-    <h2>کوډ تایید کړئ</h2>
-    <p id="otpSentMsg">ستاسو جیمیل ته ۶ عددي کوډ ولېږل شو. هغه دلته ولیکئ:</p>
-    <input id="gateOtpInput" type="number" placeholder="123456" dir="ltr" style="font-size:20px;letter-spacing:4px;">
-    <button id="btnVerifyOtp" class="btn-p" style="width:100%;margin-top:10px;" onclick="verifyOtp()">تایید او ننوتل</button>
-    <button class="btn-s" style="width:100%;margin-top:8px;" onclick="backToEmail()">جیمیل بدلول</button>
-    <div id="otpErr" style="color:#f87171;font-size:13px;margin-top:12px;"></div>
   </div>
 
   <div id="stepName" class="gate-box" style="display:none;">
     <h2>خپل نوم ثبت کړئ</h2>
     <p>نور کاروونکي به تاسو په همدې نوم او جیمیل پېژني او لټوي.</p>
-    <input id="gateNameInput" placeholder="خپل بشپړ نوم ولیکئ...">
+    <input id="gateNameInput" placeholder="خپل بشپړ نوم ولیکئ..." onkeydown="if(event.key==='Enter') submitName()">
     <button class="btn-p" style="width:100%;margin-top:10px;" onclick="submitName()">نوم خوندي کړئ او داخل شئ</button>
     <div id="nameErr" style="color:#f87171;font-size:13px;margin-top:10px;"></div>
   </div>
@@ -404,9 +388,8 @@ function nextCol(){ci=(ci+1)%7;try{localStorage.setItem('ci',ci);}catch(e){}appl
 $('col1').onclick=$('col2').onclick=nextCol;
 applyCol();
 
-/* OTP Auth + Name Gate */
+/* Direct Gmail Auth + Name Gate */
 var authToken = localStorage.getItem('auth_token') || '';
-var pendingEmail = '';
 var me = null;
 var dmPeer = null;
 var dmTimer = null;
@@ -421,77 +404,40 @@ window.addEventListener('DOMContentLoaded', function() {
   }
 });
 
-async function requestOtp() {
+async function loginWithGmail() {
   var email = ($('gateEmailInput').value || '').trim().toLowerCase();
   if (!email || email.indexOf('@') < 1) {
     $('gateErr').textContent = 'مهرباني وکړئ سم جیمیل ولیکئ';
     return;
   }
-  $('btnSendOtp').disabled = true;
-  $('gateErr').textContent = 'کوډ لېږل کېږي...';
+  $('btnLoginEmail').disabled = true;
+  $('gateErr').textContent = 'د ننوتلو په حال کې...';
   try {
-    var r = await fetch('/api/auth/send-otp', {
+    var r = await fetch('/api/auth/email-login', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: email })
     });
     var j = await r.json();
-    $('btnSendOtp').disabled = false;
+    $('btnLoginEmail').disabled = false;
     if (!r.ok || !j.ok) {
-      $('gateErr').textContent = j.error || 'کوډ ونه لېږل شو';
-      return;
-    }
-    pendingEmail = email;
-    $('gateErr').textContent = '';
-    $('stepEmail').style.display = 'none';
-    $('stepOtp').style.display = 'block';
-    $('otpSentMsg').textContent = 'کوډ (' + email + ') ته ولېږل شو. خپل Gmail او Spam وګورئ:';
-  } catch (e) {
-    $('btnSendOtp').disabled = false;
-    $('gateErr').textContent = 'انټرنیټ ستونزه';
-  }
-}
-
-function backToEmail() {
-  $('stepOtp').style.display = 'none';
-  $('stepEmail').style.display = 'block';
-  $('otpErr').textContent = '';
-}
-
-async function verifyOtp() {
-  var code = ($('gateOtpInput').value || '').trim();
-  if (code.length < 4) {
-    $('otpErr').textContent = '۶ عددي کوډ ولیکئ';
-    return;
-  }
-  $('btnVerifyOtp').disabled = true;
-  $('otpErr').textContent = 'د تایید په حال کې...';
-  try {
-    var r = await fetch('/api/auth/verify-otp', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: pendingEmail, code: code })
-    });
-    var j = await r.json();
-    $('btnVerifyOtp').disabled = false;
-    if (!r.ok || !j.ok) {
-      $('otpErr').textContent = j.error || 'کوډ غلط دی یا وخت یې تېر شوی';
+      $('gateErr').textContent = j.error || 'ننوتل ناکام شو';
       return;
     }
     authToken = j.token;
     localStorage.setItem('auth_token', authToken);
     me = j.user;
-    $('otpErr').textContent = '';
+    $('gateErr').textContent = '';
     if (j.needs_name) {
-      $('stepOtp').style.display = 'none';
+      $('stepEmail').style.display = 'none';
       $('stepName').style.display = 'block';
       $('gateNameInput').value = me.display_name || '';
     } else {
       unlockApp();
     }
   } catch (e) {
-    $('btnVerifyOtp').disabled = false;
-    $('otpErr').textContent = 'نښلېدل ناکام شو';
+    $('btnLoginEmail').disabled = false;
+    $('gateErr').textContent = 'انټرنیټ ستونزه';
   }
 }
 
@@ -508,7 +454,6 @@ async function checkMe() {
 function openNameEditor() {
   closeM();
   $('stepEmail').style.display = 'none';
-  $('stepOtp').style.display = 'none';
   $('stepName').style.display = 'block';
   $('gateNameInput').value = me ? me.display_name : '';
   $('authGate').style.display = 'flex';
@@ -555,7 +500,6 @@ function logoutAuth() {
   if (dmTimer) clearInterval(dmTimer);
   closeM();
   $('stepName').style.display = 'none';
-  $('stepOtp').style.display = 'none';
   $('stepEmail').style.display = 'block';
   $('authGate').style.display = 'flex';
 }
@@ -1030,58 +974,13 @@ export default {
       if (assetRes.status !== 404) return assetRes;
     }
 
-    /* 1. Send OTP to Gmail via Resend */
-    if (path === "/api/auth/send-otp" && request.method === "POST") {
+    /* 1. Direct Gmail Login (No OTP / No Domain required) */
+    if (path === "/api/auth/email-login" && request.method === "POST") {
       if (!env.DB) return jsonRes({ ok: false, error: "DB نه دی وصل" }, 500);
-      if (!env.RESEND_API_KEY) return jsonRes({ ok: false, error: "RESEND_API_KEY په Cloudflare کې اضافه کړئ" }, 500);
       let b;
       try { b = await request.json(); } catch (e) { return jsonRes({ ok: false, error: "تېروتنه" }, 400); }
       const email = String(b.email || "").toLowerCase().trim();
       if (!email || !email.includes("@")) return jsonRes({ ok: false, error: "سم جیمیل ولیکئ" }, 400);
-
-      const code = String(Math.floor(100000 + Math.random() * 900000));
-      const expiresAt = Date.now() + 10 * 60 * 1000;
-
-      await env.DB.prepare(
-        "INSERT OR REPLACE INTO otp_codes (email, code, expires_at) VALUES (?, ?, ?)"
-      ).bind(email, code, expiresAt).run();
-
-      const mailRes = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer " + env.RESEND_API_KEY
-        },
-        body: JSON.stringify({
-          from: "Afghan Achievements <onboarding@resend.dev>",
-          to: [email],
-          subject: "ستاسو د ننوتلو کوډ: " + code,
-          html: `<div dir="rtl" style="font-family:sans-serif;padding:20px;"><h2>د افغانستان بیارغونه</h2><p>ستاسو د ننوتلو پټ کوډ (OTP):</p><h1 style="letter-spacing:4px;color:#0f766e;">${code}</h1><p>دا کوډ تر ۱۰ دقیقو پورې د اعتبار وړ دی.</p></div>`
-        })
-      });
-
-      if (!mailRes.ok) {
-        const errTxt = await mailRes.text();
-        return jsonRes({ ok: false, error: "ایمیل ونه لېږل شو: " + errTxt }, 500);
-      }
-
-      return jsonRes({ ok: true });
-    }
-
-    /* 2. Verify OTP & Create Session */
-    if (path === "/api/auth/verify-otp" && request.method === "POST") {
-      if (!env.DB) return jsonRes({ ok: false, error: "DB نه دی وصل" }, 500);
-      let b;
-      try { b = await request.json(); } catch (e) { return jsonRes({ ok: false, error: "تېروتنه" }, 400); }
-      const email = String(b.email || "").toLowerCase().trim();
-      const code = String(b.code || "").trim();
-
-      const row = await env.DB.prepare("SELECT * FROM otp_codes WHERE email = ?").bind(email).first();
-      if (!row || row.code !== code || Date.now() > row.expires_at) {
-        return jsonRes({ ok: false, error: "کوډ غلط دی یا وخت یې پوره شوی" }, 401);
-      }
-
-      await env.DB.prepare("DELETE FROM otp_codes WHERE email = ?").bind(email).run();
 
       const token = crypto.randomUUID() + "-" + crypto.randomUUID();
       const now = new Date().toISOString();
@@ -1113,7 +1012,7 @@ export default {
       });
     }
 
-    /* 3. Session & Profile */
+    /* 2. Session & Profile */
     if (path === "/api/me" && request.method === "GET") {
       const u = await getAuthUser(request, env.DB);
       if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
@@ -1139,7 +1038,7 @@ export default {
       return jsonRes({ ok: true, display_name: nm });
     }
 
-    /* 4. Search Users & Direct Messages */
+    /* 3. Search Users & Direct Messages */
     if (path === "/api/dm/users" && request.method === "GET") {
       const u = await getAuthUser(request, env.DB);
       if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
