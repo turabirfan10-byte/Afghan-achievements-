@@ -1,3 +1,6 @@
+const AI_URL = "https://turab-ai.turabirfan10.workers.dev";
+const WA_NUMBER = "93777179674";
+
 const PAGE = `<!DOCTYPE html>
 <html lang="ps" dir="rtl">
 <head>
@@ -8,9 +11,10 @@ const PAGE = `<!DOCTYPE html>
 <title>د افغانستان بیارغونه</title>
 <style>
 body{font-family:sans-serif;background:#f7f8fc;margin:0;color:#111827}
-header{background:#0f766e;color:#fff;padding:14px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+header{background:#0f766e;color:#fff;padding:14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;position:relative}
 header img{width:100%;max-width:360px;height:150px;object-fit:cover;border-radius:10px;box-shadow:0 2px 6px #0004}
 header span{font-size:20px;font-weight:bold}
+#mb{position:absolute;top:10px;right:10px;background:#ffffff33;color:#fff;border:0;border-radius:10px;font-size:24px;padding:4px 12px}
 input,textarea{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:1px solid #d1d5db;border-radius:10px;font-size:16px}
 .card{background:#fff;margin:12px;padding:16px;border-radius:12px;box-shadow:0 1px 4px #0002}
 .card h3{margin:0 0 8px}
@@ -18,19 +22,73 @@ input,textarea{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border
 .tag{display:inline-block;background:#ccfbf1;color:#0f766e;padding:2px 10px;border-radius:20px;font-size:13px;margin-bottom:8px}
 .date{color:#6b7280;font-size:12px}
 .wrap{padding:0 12px}
+#ov{display:none;position:fixed;inset:0;background:#0007;z-index:10}
+#dr{position:fixed;top:0;right:-80%;width:75%;max-width:300px;height:100%;background:#fff;z-index:20;transition:right .25s;padding:16px;box-sizing:border-box;box-shadow:-2px 0 10px #0004}
+#dr.open{right:0}
+#dr h2{margin:0 0 12px;color:#0f766e}
+#dr a,#dr button.it{display:block;width:100%;text-align:right;background:#f1f5f9;color:#111827;border:0;border-radius:10px;padding:14px;margin:8px 0;font-size:16px;text-decoration:none;box-sizing:border-box}
+.btn{display:block;background:#0f766e;color:#fff;text-align:center;padding:14px;border-radius:10px;margin:8px 0;text-decoration:none;font-size:16px;border:0;width:100%}
+#fr{width:100%;height:75vh;border:0;border-radius:12px;display:none;margin-top:8px}
 </style>
 </head>
 <body>
 <header>
+  <button id="mb">☰</button>
   <img src="/1796061114585.jpg" alt="د افغانستان بیارغونه">
   <span>افغانستان؛ د پرمختګ او ابادۍ په لور...!</span>
 </header>
-<div class="wrap"><input id="q" placeholder="لټون..."></div>
-<div id="offline" style="display:none;background:#fef3c7;color:#92400e;padding:8px;text-align:center;font-size:14px">آفلاین یاست؛ ساتل شوي پوسټونه ښکاري</div>
-<div id="list"></div>
+<div id="ov"></div>
+<nav id="dr">
+  <h2>مینو</h2>
+  <button class="it" data-s="home">🏗️ د بیارغونې نشرات</button>
+  <button class="it" data-s="ai">🤖 Turab Erfan AI</button>
+  <button class="it" data-s="msg">💬 مسینجر</button>
+  <a href="https://wa.me/${"93777179674"}?text=%D8%B3%D9%84%D8%A7%D9%85" target="_blank">📞 د سپورټ ټیم سره رابطه</a>
+</nav>
+
+<main id="home">
+  <div class="wrap"><input id="q" placeholder="لټون..."></div>
+  <div id="offline" style="display:none;background:#fef3c7;color:#92400e;padding:8px;text-align:center;font-size:14px">آفلاین یاست؛ ساتل شوي پوسټونه ښکاري</div>
+  <div id="list"></div>
+</main>
+
+<main id="ai" style="display:none">
+  <div class="card">
+    <h3>Turab Erfan AI</h3>
+    <p>چټ، ژباړه، لیکنه او پوښتنې.</p>
+    <button class="btn" id="openai">Turab Erfan AI خلاص کړه</button>
+    <iframe id="fr" title="Turab Erfan AI"></iframe>
+    <p style="color:#6b7280;font-size:13px">دا برخه انټرنیټ ته اړتیا لري.</p>
+    <a class="btn" style="background:#4285f4" href="https://gemini.google.com" target="_blank">Gemini</a>
+    <a class="btn" style="background:#10a37f" href="https://chatgpt.com" target="_blank">ChatGPT</a>
+    <a class="btn" style="background:#d97757" href="https://claude.ai" target="_blank">Claude</a>
+  </div>
+</main>
+
+<main id="msg" style="display:none">
+  <div class="card"><h3>مسینجر</h3><p>دا برخه ژر راځي. خلک به وکولای شي یو بل ته متن او عکسونه ولیږي.</p></div>
+</main>
+
 <script>
+var AI_URL='${AI_URL}';
 var all=[];
 if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js');}
+var dr=document.getElementById('dr'),ov=document.getElementById('ov');
+function openM(){dr.classList.add('open');ov.style.display='block';}
+function closeM(){dr.classList.remove('open');ov.style.display='none';}
+document.getElementById('mb').onclick=openM;
+ov.onclick=closeM;
+function go(s){
+  ['home','ai','msg'].forEach(function(x){document.getElementById(x).style.display=(x===s)?'block':'none';});
+  closeM();window.scrollTo(0,0);
+}
+Array.prototype.forEach.call(document.querySelectorAll('#dr button.it'),function(b){
+  b.onclick=function(){go(b.getAttribute('data-s'));};
+});
+document.getElementById('openai').onclick=function(){
+  var f=document.getElementById('fr');
+  f.src=AI_URL;f.style.display='block';this.style.display='none';
+};
 function show(items){
   var list=document.getElementById('list');
   list.innerHTML='';
