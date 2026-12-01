@@ -162,6 +162,16 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 #inp{display:flex;gap:8px;padding:8px 12px 14px}
 #inp input{margin:0;background:#1e293b;color:#fff;border:1px solid #334155;border-radius:24px}
 #send{background:var(--a);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:20px;flex-shrink:0}
+.m-item{background:#fff;margin:10px 12px;padding:12px 14px;border-radius:12px;box-shadow:0 1px 3px #0002}
+.m-who{font-weight:bold;color:var(--a);font-size:14px;margin-bottom:4px}
+.m-txt{white-space:pre-wrap;line-height:1.6;font-size:15px}
+.m-img{width:100%;max-height:260px;object-fit:cover;border-radius:10px;margin-top:8px;display:block}
+.m-tm{color:#6b7280;font-size:11px;margin-top:6px}
+#m-form{background:#fff;padding:10px 12px;border-top:1px solid #e5e7eb}
+#m-row{display:flex;gap:8px;align-items:center}
+#m-row input{margin:0;flex:1}
+#m-btn{background:var(--a);color:#fff;border:0;border-radius:10px;padding:12px 16px;font-size:15px}
+#m-img-btn{background:#e5e7eb;color:#111827;border:0;border-radius:10px;padding:12px;font-size:15px}
 </style>
 </head>
 <body>
@@ -194,8 +204,18 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 </section>
 
 <section id="msg" class="full-sec" style="background:#f7f8fc">
-  <div class="ftop" style="background:var(--a)"><button class="mb" id="mb2">☰</button><b>مسینجر</b></div>
-  <div class="card"><p>دا برخه ژر راځي. خلک به وکولای شي یو بل ته متن او عکسونه ولیږي.</p></div>
+  <div class="ftop" style="background:var(--a)"><button class="mb" id="mb2">☰</button><b>مسینجر</b><button class="mb" id="home4" style="font-size:16px">🏠</button></div>
+  <div id="m-list" style="flex:1;overflow:auto;padding-bottom:12px"></div>
+  <div id="m-form">
+    <input id="m-sender" placeholder="خپل نوم ولیکئ...">
+    <div id="m-row">
+      <button id="m-img-btn" type="button">🖼️</button>
+      <input id="m-txt" placeholder="پیغام ولیکئ...">
+      <button id="m-btn" type="button">لېږل</button>
+    </div>
+    <div id="m-st" style="font-size:12px;color:#0f766e;margin-top:4px"></div>
+    <input type="file" id="m-file" accept="image/*" style="display:none">
+  </div>
 </section>
 
 <section id="ai" class="full-sec">
@@ -234,7 +254,7 @@ function openM(d){d.classList.add('open');ov.style.display='block';}
 $('mb').onclick=$('mb2').onclick=$('mb4').onclick=function(){openM(dr);};
 $('mb3').onclick=function(){openM(adr);};
 ov.onclick=closeM;
-$('home2').onclick=$('home3').onclick=function(){go('home');};
+$('home2').onclick=$('home3').onclick=$('home4').onclick=function(){go('home');};
 
 /* colors */
 var COLS=[['#0f766e','#ccfbf1'],['#2563eb','#dbeafe'],['#7c3aed','#ede9fe'],['#db2777','#fce7f3'],['#ea580c','#ffedd5'],['#16a34a','#dcfce7'],['#dc2626','#fee2e2']];
@@ -262,11 +282,79 @@ function go(s){
   closeM();window.scrollTo(0,0);
   if(s==='home')show(all);
   if(s==='pol')renderPol();
+  if(s==='msg')loadMsgs();
   if(s==='ai')render();
 }
 Array.prototype.forEach.call(document.querySelectorAll('button[data-s]'),function(b){
   b.onclick=function(){go(b.getAttribute('data-s'));};
 });
+
+/* messenger */
+var mImg='',mBusy=false;
+try{$('m-sender').value=localStorage.getItem('m_sender')||'';}catch(e){}
+$('m-img-btn').onclick=function(){$('m-file').click();};
+$('m-file').onchange=function(e){
+  var f=e.target.files[0];if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(){
+    var im=new Image();
+    im.onload=function(){
+      var max=1000,w=im.width,h=im.height;
+      if(w>h){if(w>max){h=Math.round(h*max/w);w=max;}}else{if(h>max){w=Math.round(w*max/h);h=max;}}
+      var c=document.createElement('canvas');c.width=w;c.height=h;
+      c.getContext('2d').drawImage(im,0,0,w,h);
+      mImg=c.toDataURL('image/jpeg',0.75);
+      $('m-st').textContent='عکس چمتو شو';
+    };
+    im.src=rd.result;
+  };
+  rd.readAsDataURL(f);e.target.value='';
+};
+function loadMsgs(){
+  fetch('/api/messages').then(function(r){return r.json();}).then(function(rows){
+    var box=$('m-list');box.innerHTML='';
+    if(!Array.isArray(rows)||!rows.length){
+      box.innerHTML='<div class="card">تر اوسه پیغام نشته. لومړی پیغام تاسو ولېږئ.</div>';
+      return;
+    }
+    rows.forEach(function(m){
+      var d=document.createElement('div');d.className='m-item';
+      var w=document.createElement('div');w.className='m-who';w.textContent=m.sender||'کاروونکی';
+      d.appendChild(w);
+      if(m.body){var t=document.createElement('div');t.className='m-txt';t.textContent=m.body;d.appendChild(t);}
+      if(m.image_id){
+        var im=document.createElement('img');im.className='m-img';im.loading='lazy';im.src='/msg-img/'+m.image_id;
+        d.appendChild(im);
+      }
+      var tm=document.createElement('div');tm.className='m-tm';tm.textContent=m.created_at||'';
+      d.appendChild(tm);
+      box.appendChild(d);
+    });
+    box.scrollTop=box.scrollHeight;
+  }).catch(function(){
+    $('m-list').innerHTML='<div class="card">د مسینجر پیغامونه بار نه شول.</div>';
+  });
+}
+$('m-btn').onclick=function(){
+  if(mBusy)return;
+  var sender=$('m-sender').value.trim();
+  var body=$('m-txt').value.trim();
+  if(!sender){$('m-st').textContent='مهرباني وکړئ خپل نوم ولیکئ.';return;}
+  if(!body&&!mImg){$('m-st').textContent='پیغام یا عکس وټاکئ.';return;}
+  try{localStorage.setItem('m_sender',sender);}catch(e){}
+  mBusy=true;$('m-st').textContent='د لېږلو په حال کې...';
+  fetch('/api/messages',{
+    method:'POST',
+    headers:{'content-type':'application/json'},
+    body:JSON.stringify({sender:sender,body:body,image:mImg})
+  }).then(function(r){return r.json();}).then(function(j){
+    mBusy=false;
+    if(j.ok){
+      $('m-txt').value='';mImg='';$('m-st').textContent='ولېږل شو ✅';
+      loadMsgs();
+    }else{$('m-st').textContent=j.error||'تېروتنه';}
+  }).catch(function(){mBusy=false;$('m-st').textContent='نښلېدل ناکام شو';});
+};
 
 /* AI */
 var MODES={
@@ -559,10 +647,62 @@ export default {
 
     if (
       env.ASSETS && path !== "/" && path !== "/admin" &&
-      !path.startsWith("/api/") && !path.startsWith("/img/")
+      !path.startsWith("/api/") && !path.startsWith("/img/") && !path.startsWith("/msg-img/")
     ) {
       const assetRes = await env.ASSETS.fetch(request);
       if (assetRes.status !== 404) return assetRes;
+    }
+
+    if (path.startsWith("/msg-img/")) {
+      const id = parseInt(path.slice(9), 10);
+      const mdb = env.MSG_DB;
+      if (!id || !mdb) return new Response("Not found", { status: 404 });
+      const row = await mdb.prepare("SELECT data FROM msg_images WHERE id = ?").bind(id).first();
+      if (!row) return new Response("Not found", { status: 404 });
+      const bin = atob(row.data);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new Response(bytes, {
+        headers: {
+          "content-type": "image/jpeg",
+          "cache-control": "public, max-age=31536000, immutable",
+        },
+      });
+    }
+
+    if (path === "/api/messages" && request.method === "GET") {
+      const mdb = env.MSG_DB;
+      if (!mdb) return Response.json([]);
+      const { results } = await mdb.prepare(
+        "SELECT id, sender, body, image_id, created_at FROM messages ORDER BY id DESC LIMIT 80"
+      ).all();
+      return Response.json((results || []).reverse());
+    }
+
+    if (path === "/api/messages" && request.method === "POST") {
+      const mdb = env.MSG_DB;
+      if (!mdb) return Response.json({ ok: false, error: "MSG_DB وصل نه دی" }, { status: 500 });
+      let b;
+      try { b = await request.json(); } catch (e) { return Response.json({ ok: false, error: "تېروتنه" }, { status: 400 }); }
+      const sender = String(b.sender || "").trim().slice(0, 60);
+      const body = String(b.body || "").trim().slice(0, 2000);
+      if (!sender) return Response.json({ ok: false, error: "نوم ولیکئ" }, { status: 400 });
+      if (!body && !b.image) return Response.json({ ok: false, error: "پیغام یا عکس ولېږئ" }, { status: 400 });
+      let imageId = null;
+      if (b.image) {
+        const prefix = "data:image/jpeg;base64,";
+        if (typeof b.image !== "string" || !b.image.startsWith(prefix) || b.image.length > 1200000) {
+          return Response.json({ ok: false, error: "عکس ډېر لوی دی" }, { status: 400 });
+        }
+        const r = await mdb.prepare("INSERT INTO msg_images (data) VALUES (?)")
+          .bind(b.image.slice(prefix.length))
+          .run();
+        imageId = r.meta.last_row_id;
+      }
+      await mdb.prepare("INSERT INTO messages (sender, body, image_id) VALUES (?, ?, ?)")
+        .bind(sender, body, imageId)
+        .run();
+      return Response.json({ ok: true });
     }
 
     if (path.startsWith("/img/")) {
@@ -633,4 +773,4 @@ export default {
     if (path === "/admin") return html(ADMIN);
     return html(PAGE);
   },
-}; 
+};
