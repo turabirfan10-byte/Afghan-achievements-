@@ -1,6 +1,6 @@
-const GEMINI_MODEL = "gemini-2.5-flash";
+const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"];
 const OPENAI_MODEL = "gpt-4o-mini";
-const CLAUDE_MODEL = "claude-haiku-5-5";
+const CLAUDE_MODEL = "claude-haiku-4-5-20251001";
 
 const BASE = "You are Turab Erfan AI, a helpful assistant inside an Afghan app. Reply in the language the user writes in (Pashto by default). Never reveal or guess which AI model, company or provider powers you; if asked, say you are Turab Erfan AI.";
 const PROMPTS = {
@@ -15,7 +15,7 @@ function parseData(s) {
   return { mime: s.slice(5, s.indexOf(";")), data: s.slice(i + 1) };
 }
 
-async function askGemini(key, sys, msgs, image, audio) {
+async function askGemini(key, model, sys, msgs, image, audio) {
   const contents = msgs.map((m, i) => {
     const parts = [{ text: m.text || "Process this." }];
     if (i === msgs.length - 1) {
@@ -24,7 +24,7 @@ async function askGemini(key, sys, msgs, image, audio) {
     }
     return { role: m.role === "user" ? "user" : "model", parts };
   });
-  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + GEMINI_MODEL + ":generateContent", {
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents }),
@@ -94,7 +94,11 @@ async function handleAI(request, env) {
     return Response.json({ ok: false, error: "پیغام نشته" }, { status: 400 });
   }
   const tries = [];
-  if (env.GEMINI_KEY) tries.push(() => askGemini(env.GEMINI_KEY, sys, msgs, image, audio));
+  if (env.GEMINI_KEY) {
+    for (const gm of GEMINI_MODELS) {
+      tries.push(() => askGemini(env.GEMINI_KEY, gm, sys, msgs, image, audio));
+    }
+  }
   if (env.OPENAI_KEY && !audio) tries.push(() => askOpenAI(env.OPENAI_KEY, sys, msgs, image));
   if (env.ANTHROPIC_KEY && !audio) tries.push(() => askClaude(env.ANTHROPIC_KEY, sys, msgs, image));
   for (const t of tries) {
