@@ -5,7 +5,7 @@ const PAGE = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0f766e">
 <link rel="manifest" href="/manifest.webmanifest">
-<title>د افغانستان لاسته راوړنې</title>
+<title>د افغانستان بیارغونه</title>
 <style>
 body{font-family:sans-serif;background:#f7f8fc;margin:0;color:#111827}
 header{background:#0f766e;color:#fff;padding:14px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
@@ -22,13 +22,14 @@ input,textarea{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border
 </head>
 <body>
 <header>
-  <img src="/1796061114585.jpg" alt="د افغانستان لاسته راوړنې">
-  <span>د افغانستان لاسته راوړنې</span>
+  <img src="/1796061114585.jpg" alt="د افغانستان بیارغونه">
+  <span>افغانستان؛ د پرمختګ او ابادۍ په لور...!</span>
 </header>
 <div class="wrap"><input id="q" placeholder="لټون..."></div>
 <div id="list"></div>
 <script>
 var all=[];
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js');}
 function show(items){
   var list=document.getElementById('list');
   list.innerHTML='';
