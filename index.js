@@ -1,11 +1,6 @@
-const ADMIN_EMAILS = [
-  "turabirfan9@gmail.com",
-  "turabirfan10@gmail.com",
-  "turabirfan3@gmail.com",
-  "turabirfan5@gmail.com"
-];
-
 const ADMIN_PHONES = [
+  "0777179674",
+  "0790634063",
   "0093777179674",
   "0093790634063"
 ];
@@ -123,27 +118,24 @@ async function handleAI(request, env) {
 }
 
 function normalizePhone(raw) {
-  return String(raw || "").replace(/[^\d+]/g, "").trim();
+  let d = String(raw || "").replace(/\D/g, "");
+  if (d.startsWith("0093")) d = "0" + d.slice(4);
+  else if (d.startsWith("93") && d.length >= 11) d = "0" + d.slice(2);
+  return d;
 }
 
 function isAdminUser(u) {
   if (!u) return false;
-  const em = String(u.email || "").toLowerCase().trim();
   const ph = normalizePhone(u.phone || "");
-  const phDigits = ph.replace(/\D/g, "");
-  const adminPhonesNorm = ADMIN_PHONES.map(p => normalizePhone(p));
-  const adminDigitsNorm = ADMIN_PHONES.map(p => normalizePhone(p).replace(/\D/g, "")).filter(Boolean);
-  if (em && ADMIN_EMAILS.includes(em)) return true;
-  if (ph && adminPhonesNorm.includes(ph)) return true;
-  if (phDigits && adminDigitsNorm.includes(phDigits)) return true;
-  return false;
+  if (!ph) return false;
+  const adminNorm = ADMIN_PHONES.map(p => normalizePhone(p));
+  return adminNorm.includes(ph);
 }
 
 async function ensureTables(db) {
   await db.prepare(`
     CREATE TABLE IF NOT EXISTS auth_users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      email TEXT,
       phone TEXT,
       display_name TEXT NOT NULL,
       session_token TEXT,
@@ -281,12 +273,12 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 </head>
 <body>
 
-<!-- Direct Phone Login & Name Gate (No OTP) -->
+<!-- Direct Phone Login & Name Gate (No OTP, No Email) -->
 <div id="authGate">
   <div id="stepPhone" class="gate-box">
     <h2>د افغانستان بیارغونه</h2>
     <p>د ننوتلو لپاره خپل د تلیفون نمبر ولیکئ؛ پرته له کوم کوډ به سمدلاسه داخل شئ.</p>
-    <input id="gatePhoneInput" type="tel" placeholder="0093777179674" dir="ltr" onkeydown="if(event.key==='Enter') loginWithPhone()">
+    <input id="gatePhoneInput" type="tel" autocomplete="tel" placeholder="0777179674" dir="ltr" onkeydown="if(event.key==='Enter') loginWithPhone()">
     <button id="btnLoginPhone" class="btn-p" style="width:100%;margin-top:10px;" onclick="loginWithPhone()">په نمبر ننوځئ</button>
     <div id="gateErr" style="color:#f87171;font-size:13px;margin-top:12px;"></div>
   </div>
@@ -435,7 +427,7 @@ function nextCol(){ci=(ci+1)%7;try{localStorage.setItem('ci',ci);}catch(e){}appl
 $('col1').onclick=$('col2').onclick=nextCol;
 applyCol();
 
-/* Direct Phone Auth + Name Gate (No OTP) */
+/* Direct Phone Auth + Name Gate (No OTP, No Email) */
 var authToken = localStorage.getItem('auth_token') || '';
 var me = null;
 var dmPeer = null;
@@ -461,12 +453,16 @@ async function loginWithPhone() {
   }
   $('btnLoginPhone').disabled = true;
   $('gateErr').textContent = 'د ننوتلو په حال کې...';
+  var ctrl = new AbortController();
+  var tid = setTimeout(function() { ctrl.abort(); }, 15000);
   try {
     var r = await fetch('/api/auth/phone-login', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ phone: rawPhone })
+      body: JSON.stringify({ phone: rawPhone }),
+      signal: ctrl.signal
     });
+    clearTimeout(tid);
     var j = await r.json();
     $('btnLoginPhone').disabled = false;
     if (!r.ok || !j.ok) {
@@ -485,6 +481,7 @@ async function loginWithPhone() {
       unlockApp();
     }
   } catch (e) {
+    clearTimeout(tid);
     $('btnLoginPhone').disabled = false;
     $('gateErr').textContent = 'د شبکې اړیکه ونه شوه؛ VPN یا انټرنیټ وګورئ.';
   }
@@ -603,7 +600,7 @@ function switchDmTab(t) {
 }
 
 function peerSubtitle(u) {
-  return u.phone || u.email || '';
+  return u.phone || '';
 }
 
 function clearDmImg() {
@@ -749,8 +746,8 @@ async function loadAdminDms() {
     return;
   }
   box.innerHTML = rows.map(function(m) {
-    var sInfo = m.sender_phone || m.sender_email || '';
-    var rInfo = m.receiver_phone || m.receiver_email || '';
+    var sInfo = m.sender_phone || '';
+    var rInfo = m.receiver_phone || '';
     var imgHtml = m.image_data ? '<img class="dm-img" src="' + m.image_data + '" alt="">' : '';
     return '<div class="adm-row">' +
       '<div style="font-weight:bold;color:var(--a);">' +
@@ -1071,14 +1068,13 @@ export default {
       if (assetRes.status !== 404) return assetRes;
     }
 
-    /* 1. Direct Phone Login (No OTP / No Domain required) */
+    /* 1. Direct Phone Login (No OTP, No Email, No Domain required) */
     if (path === "/api/auth/phone-login" && request.method === "POST") {
       if (!env.DB) return jsonRes({ ok: false, error: "DB نه دی وصل" }, 500);
       let b;
       try { b = await request.json(); } catch (e) { return jsonRes({ ok: false, error: "تېروتنه" }, 400); }
       const phone = normalizePhone(b.phone);
-      const digits = phone.replace(/\D/g, "");
-      if (!phone || digits.length < 7) {
+      if (!phone || phone.length < 7) {
         return jsonRes({ ok: false, error: "مهرباني وکړئ سم د تلیفون نمبر ولیکئ" }, 400);
       }
 
@@ -1089,9 +1085,9 @@ export default {
 
       if (!u) {
         needsName = true;
-        const defName = digits.slice(-6) || "کاروونکی";
+        const defName = phone.slice(-6) || "کاروونکی";
         const ins = await env.DB.prepare(
-          "INSERT INTO auth_users (email, phone, display_name, session_token, created_at) VALUES (NULL, ?, ?, ?, ?)"
+          "INSERT INTO auth_users (phone, display_name, session_token, created_at) VALUES (?, ?, ?, ?)"
         ).bind(phone, defName, token, now).run();
         u = { id: ins.meta.last_row_id, phone, display_name: defName };
       } else {
@@ -1106,7 +1102,6 @@ export default {
         user: {
           id: u.id,
           phone: u.phone,
-          email: u.email || "",
           display_name: u.display_name,
           is_admin: isAdminUser(u)
         }
@@ -1122,7 +1117,6 @@ export default {
         user: {
           id: u.id,
           phone: u.phone || "",
-          email: u.email || "",
           display_name: u.display_name,
           is_admin: isAdminUser(u)
         }
@@ -1149,11 +1143,11 @@ export default {
       if (q) {
         const like = `%${q}%`;
         res = await env.DB.prepare(
-          "SELECT id, display_name, phone, email FROM auth_users WHERE id != ? AND (display_name LIKE ? OR phone LIKE ? OR email LIKE ?) ORDER BY display_name ASC LIMIT 40"
-        ).bind(u.id, like, like, like).all();
+          "SELECT id, display_name, phone FROM auth_users WHERE id != ? AND (display_name LIKE ? OR phone LIKE ?) ORDER BY display_name ASC LIMIT 40"
+        ).bind(u.id, like, like).all();
       } else {
         res = await env.DB.prepare(
-          "SELECT id, display_name, phone, email FROM auth_users WHERE id != ? ORDER BY id DESC LIMIT 40"
+          "SELECT id, display_name, phone FROM auth_users WHERE id != ? ORDER BY id DESC LIMIT 40"
         ).bind(u.id).all();
       }
       return jsonRes({ ok: true, users: res.results || [] });
@@ -1164,7 +1158,7 @@ export default {
       if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
       const res = await env.DB.prepare(`
         SELECT
-          a.id, a.display_name, a.phone, a.email,
+          a.id, a.display_name, a.phone,
           (SELECT content FROM dm_messages
            WHERE (sender_id = ? AND receiver_id = a.id) OR (sender_id = a.id AND receiver_id = ?)
            ORDER BY id DESC LIMIT 1) AS last_message,
@@ -1224,8 +1218,8 @@ export default {
       const res = await env.DB.prepare(`
         SELECT
           m.id, m.content, m.image_data, m.created_at,
-          s.display_name AS sender_name, s.phone AS sender_phone, s.email AS sender_email,
-          r.display_name AS receiver_name, r.phone AS receiver_phone, r.email AS receiver_email
+          s.display_name AS sender_name, s.phone AS sender_phone,
+          r.display_name AS receiver_name, r.phone AS receiver_phone
         FROM dm_messages m
         JOIN auth_users s ON m.sender_id = s.id
         JOIN auth_users r ON m.receiver_id = r.id
