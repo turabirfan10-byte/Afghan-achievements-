@@ -29,24 +29,32 @@ self.addEventListener('fetch', function (e) {
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req).then(function (r) {
-        var copy = r.clone();
-        caches.open(V).then(function (c) { c.put('/', copy); });
+        if (r && r.ok) {
+          var copy = r.clone();
+          caches.open(V).then(function (c) { c.put('/', copy); });
+        }
         return r;
-      }).catch(function () { return caches.match('/'); })
+      }).catch(function () {
+        return caches.match('/', { ignoreSearch: true }).then(function (hit) {
+          return hit || new Response('Offline', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+        });
+      })
     );
     return;
   }
 
   // images and static files: cache first
   e.respondWith(
-    caches.match(req).then(function (hit) {
+    caches.match(req, { ignoreSearch: true }).then(function (hit) {
       return hit || fetch(req).then(function (r) {
-        if (r.ok) {
+        if (r && r.ok) {
           var copy = r.clone();
           caches.open(url.pathname.indexOf('/img/') === 0 ? 'img-v1' : V)
             .then(function (c) { c.put(req, copy); });
         }
         return r;
+      }).catch(function () {
+        return new Response('', { status: 504 });
       });
     })
   );
