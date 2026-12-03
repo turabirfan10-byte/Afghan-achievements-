@@ -12,538 +12,49 @@ const ADMIN_PHONES = [
   "0093790634063"
 ];
 
-const HISTORICAL_DATES = [
-  {
-    id: "asad-24",
-    dateLabel: "۲۴ اسد",
-    title: "د افغان مجاهدینو لخوا د امریکا د ماتې ورځ",
-    tag: "ملي تاریخ",
-    grad: "linear-gradient(135deg, #064e3b 0%, #0f766e 50%, #0284c7 100%)",
-    summary: "د ۲۴ اسد ورځ چې د بهرني پوځي حضور په وړاندې د افغان مجاهدینو د بریا او د امریکا د ماتې د یاد په توګه یاده شوې ده.",
-    details: "په دې ورځ د هېواد د خپلواکۍ او حاکمیت د دفاع په لړ کې د افغان مجاهدینو د مقاومت او بریا یاد تازه کېږي او د ملي تاریخ د مهمو پېښو په توګه ثبت شوې ده."
-  },
-  {
-    id: "aug-19",
-    dateLabel: "۲۸ اسد / ۱۹ اګست",
-    title: "د خپلواکۍ ورځ او ملي ویاړ",
-    tag: "خپلواکي",
-    grad: "linear-gradient(135deg, #1d4ed8 0%, #4338ca 55%, #7c3aed 100%)",
-    summary: "په افغانستان کې د خپلواکۍ د بېرته ترلاسه کولو او ملي هویت د پیاوړتیا یادګار.",
-    details: "دا ورځ د خپلواکۍ، ملي حاکمیت، او د هېواد د خودکفایۍ او پرمختګ د ارمانونو یادونه کوي. په اداري او کلتوري تاریخ کې د خپلواک تصمیم نیولو او د خپلې خاورې د ابادولو پیغام لري."
-  },
-  {
-    id: "admin-reforms",
-    dateLabel: "۲۴ حوت / ۱۴ مارچ",
-    title: "د اداري تشکیلاتو او ولایتي جوړښتونو پیاوړتیا",
-    tag: "اداري نظم",
-    grad: "linear-gradient(135deg, #9d174d 0%, #be185d 55%, #db2777 100%)",
-    summary: "د ولایتونو، ولسوالیو، او خدماتي واحدونو د همغږۍ او تنظیم بهیر.",
-    details: "د ۳۴ ولایتونو او اړوندو ولسوالیو تر منځ منظم اداري تړاو، د ولسونو لاسرسی خدماتو ته، او د سیمه‌ییزې حکومتولۍ او پراختیا همغږي د پرمختګ بنسټیزې برخې دي."
-  },
-  {
-    id: "infra-drive",
-    dateLabel: "۱۵ ثور / ۵ مې",
-    title: "د اوبو، کانالونو او بیارغونې پروژو فصل",
-    tag: "بیارغونه او ابادي",
-    grad: "linear-gradient(135deg, #0369a1 0%, #0ea5e9 55%, #14b8a6 100%)",
-    summary: "د اوبو زېرمو، کرنیزو کانالونو، سړکونو، او سیمه‌ییزو پروژو د چټک کار وخت.",
-    details: "د پسرلي او دوبي په میاشتو کې د سیندونو د اوبو مدیریت، د کرنیزو ځمکو خړوبونه، او د لارو او عامه تاسیساتو جوړول د خلکو په اقتصاد او ژوند مستقیم اغېز لري."
-  },
-  {
-    id: "heritage-day",
-    dateLabel: "۱۸ سنبله / ۹ سپتمبر",
-    title: "کلتوري میراث، ژبې او تاریخي هویت",
-    tag: "کلتور او ادب",
-    grad: "linear-gradient(135deg, #b45309 0%, #d97706 55%, #ea580c 100%)",
-    summary: "د هېواد د تاریخي اثارو، علمي میراث، او د پښتو او دري ژبو د بډاینې یاد.",
-    details: "د افغانستان غني تاریخ، لرغوني اثار، ادبي خزانې، او د خلکو د ګډو ارزښتونو ساتنه د راتلونکو نسلونو لپاره د هویت او پوهې سرچینه ده."
-  }
-];
+const RAW_DIVISIONS = [["بدخشان","Badakhshan","Fayzabad",28,29,"1,054,087","1,170,430",[["Arghanj Khwa","18,201"],["Argo","88,616"],["Baharak (Badakhshan)","32,551"],["Darayim","69,618"],["Darwaz-e-Payin (Mamay)","29,893"],["Darwazi Bala","26,173"],["Fayzabad (Badakhshan)","77,154"],["Ishkashim","15,677"],["Jurm","42,671"],["Khash","43,046"],["Khwahan","18,734"],["Kishim","91,407"],["Kohistan (Badakhshan)","18,733"],["Kuf Ab","25,243"],["Kuran wa Munjan","10,761"],["Raghistan","44,773"],["Shahri Buzurg","59,123"],["Shighnan","31,487"],["Shiki","29,760"],["Shuhada","39,061"],["Tagab (Badakhshan)","31,753"],["Tishkan","33,746"],["Wakhan","16,873"],["Warduj","24,712"],["Yaftali Sufla","59,654"],["Yamgan (Girwan)","29,096"],["Yawan","36,669"],["Zebak","8,902"]]],["بادغیس","Badghis","Qala-e Naw",7,10,"549,583","595,439",[["Ab Kamari","83,169"],["Ghormach","62,311"],["Jawand","89,148"],["Muqur (Badghis)","26,838"],["Murghab (Bala Murghab)","109,874"],["Qadis","102,833"],["Qala-i-Naw","75,410"]]],["بغلان","Baghlan","Pul-e Khumri",15,16,"1,014,634","1,133,168",[["Andarab","28,830"],["Baghlani Jadid","198,382"],["Burka","59,521"],["Dahana-i-Ghuri","66,618"],["Dih Salah","36,137"],["Dushi","75,597"],["Farang wa Gharu","18,733"],["Guzargahi Nur","11,426"],["Khinjan","34,411"],["Khost wa Firing","71,345"],["Khwaja Hejran (Jalga)","26,971"],["Nahrin","78,438"],["Pul-i-Khumri","242,859"],["Puli Hisar","31,222"],["Tala wa Barfak","34,144"]]],["بلخ","Balkh","Mazar-e-Sharif",15,16,"1,509,183","1,632,054",[["Balkh","136,097"],["Chahar Bolak","91,539"],["Chahar Kint","50,220"],["Chimtal","103,630"],["Dawlatabad (Balkh)","119,083"],["Dihdadi","76,261"],["Kaldar","22,586"],["Khulm","83,032"],["Kishindih","55,003"],["Marmul","12,888"],["Mazar-e-Sharif","484,492"],["Nahri Shahi","50,752"],["Sholgara","129,271"],["Shortepa","44,773"],["Zari","49,556"]]],["بامیان","Bamyan","Bamiyan",7,8,"465,531","550,015",[["Bamyan","94,855"],["Kahmard","41,053"],["Panjab","77,058"],["Saighan","27,103"],["Shibar","33,348"],["Waras","123,293"],["Yakawlang","68,821"]]],["دایکندي","Daykundi","Nili",9,9,"516,504","572,587",[["Gizab","39,759"],["Ishtarlay","61,174"],["Kajran","37,062"],["Khedir","53,434"],["Kiti","56,436"],["Miramor","86,024"],["Nili","42,832"],["Sangi Takht","59,043"],["Shahristan","80,740"]]],["فراه","Farah","Farah",11,12,"563,026","626,043",[["Anar Dara","31,487"],["Bakwa","40,124"],["Bala Buluk","80,778"],["Farah","128,047"],["Gulistan","49,025"],["Khak-i-Safed","34,277"],["Lash-i-Juwayn","31,621"],["Pur Chaman","60,450"],["Pusht Rod","45,969"],["Qala-i-Kah","34,809"],["Shib Koh","26,439"]]],["فاریاب","Faryab","Maymana",14,19,"1,109,223","1,235,866",[["Almar","79,449"],["Andkhoy","46,789"],["Bilchiragh","58,989"],["Dawlatabad (Faryab)","55,186"],["Gurziwan","85,694"],["Khani Chahar Bagh","26,173"],["Khwaja Sabz Posh","57,395"],["Kohistan (Faryab)","61,646"],["Maymana","95,971"],["Pashtun Kot","213,371"],["Qaramqol","22,187"],["Qaysar","161,025"],["Qurghan","53,277"],["Shirin Tagab","92,071"]]],["غزني","Ghazni","Ghazni",19,19,"1,362,504","1,513,487",[["Ab Band","31,089"],["Ajristan","32,550"],["Andar","140,963"],["Deh Yak","55,269"],["Gelan","65,366"],["Ghazni","186,706"],["Giro","41,319"],["Jaghatu (Ghazni)","35,871"],["Jaghuri","199,553"],["Khwaja Umari","21,390"],["Malistan","92,736"],["Muqur (Ghazni)","56,863"],["Nawa","33,613"],["Nawur","106,952"],["Qarabagh (Ghazni)","161,424"],["Rashidan","20,328"],["Waghaz","43,578"],["Wali Muhammadi Shahid","22,719"],["Zana Khan","14,215"]]],["غور","Ghor","Firozkoh (Chaghcharan)",10,13,"743,421","862,360",[["Chaghcharan","132,537"],["Charsada","30,956"],["Dawlat Yar","36,934"],["Du Layna","40,788"],["Lal Wa Sarjangal","126,615"],["Pasaband","107,217"],["Saghar","39,193"],["Shahrak","67,625"],["Taywara","103,364"],["Tulak","58,192"]]],["هلمند","Helmand","Lashkar Gah",13,19,"1,396,743","1,608,253",[["Baghran","110,683"],["Dishu","30,296"],["Garmser","119,237"],["Kajaki","116,827"],["Lashkargah","194,473"],["Musa Qala","121,749"],["Nad Ali","186,929"],["Nahri Sarraj","174,820"],["Nawa-i-Barikzayi","111,259"],["Nawzad","97,824"],["Reg","26,348"],["Sangin","77,353"],["Washer","28,945"]]],["هرات","Herat","Herat",16,20,"1,986,411","2,434,811",[["Adraskan","60,716"],["Chishti Sharif","26,838"],["Farsi","34,676"],["Ghoryan","101,878"],["Gulran","106,420"],["Guzera (Nizam-i-Shahid)","165,940"],["Hirat","574,276"],["Injil","276,479"],["Karukh","72,530"],["Kohsan","61,513"],["Kushk (Rubat-i-Sangi)","141,585"],["Kushki Kuhna","51,682"],["Obe","85,836"],["Pashtun Zarghun","113,329"],["Shindand","48,144"],["Zinda Jan","64,569"]]],["جوزجان","Jawzjan","Sheberghan",11,11,"602,082","673,312",[["Aqcha","87,265"],["Darzab","55,635"],["Fayzabad (Jawzjan)","47,032"],["Khamyab","15,811"],["Khaniqa","26,306"],["Khwaja Du Koh","30,424"],["Mardyan","43,577"],["Mingajik","48,493"],["Qarqin","28,243"],["Qush Tepa","26,572"],["Shibirghan","192,724"]]],["کابل","Kabul","Kabul",15,15,"5,204,667","6,387,702",[["Bagrami","62,709"],["Chahar Asyab","41,452"],["Deh Sabz","61,115"],["Farza","24,313"],["Guldara","25,907"],["Istalif","37,998"],["Kabul","4,434,550"],["Kalakan","34,278"],["Khaki Jabbar","16,209"],["Mir Bacha Kot","59,122"],["Musayi","26,439"],["Paghman","138,507"],["Qarabagh (Kabul)","86,358"],["Shakardara","93,001"],["Surobi","62,709"]]],["کندهار","Kandahar","Kandahar",16,20,"1,334,493","1,604,103",[["Arghandab (Kandahar)","70,016"],["Arghistan","38,928"],["Daman","39,193"],["Ghorak","10,895"],["Kandahar","632,601"],["Khakrez","25,774"],["Maiwand","66,297"],["Maruf","37,333"],["Miyanishin","17,006"],["Nesh","15,146"],["Panjwayi","98,448"],["Reg (Shiga)","10,097"],["Shah Wali Kot","49,025"],["Shorabak","13,020"],["Spin Boldak","113,727"],["Zhari","96,987"]]],["کاپیسا","Kapisa","Mahmud-i Raqi",7,7,"488,298","541,394",[["Alasay","42,780"],["Hisa-i-Awali Kohistan","76,925"],["Hisa-i-Duwumi Kohistan","50,885"],["Koh Band","26,572"],["Mahmood Raqi","72,716"],["Nijrab","127,013"],["Tagab (Kapisa)","91,407"]]],["خوست","Khost","Khost",13,13,"636,522","706,226",[["Bak","24,977"],["Gurbuz","29,627"],["Jaji Maidan","27,236"],["Khost (Matun)","156,106"],["Manduzay (Esmayel Khil)","63,772"],["Musa Khel","46,368"],["Nadir Shah Kot","36,005"],["Qalandar","11,559"],["Sabari","80,114"],["Shamal","15,411"],["Spera","27,501"],["Tani","67,360"],["Tirzayee (Ali Sher)","50,486"]]],["کونړ","Kunar","Asadabad",15,16,"479,896","554,320",[["Asadabad","38,374"],["Bar Kunar","24,844"],["Chapa Dara","35,074"],["Chawkay","40,389"],["Dangam","19,132"],["Dara-i-Pech","61,779"],["Ghaziabad","21,124"],["Khas Kunar","39,592"],["Marawara","23,118"],["Narang wa Badil","34,145"],["Nari","31,222"],["Nurgal","35,739"],["Shaigal wa Shiltan","13,585"],["Sirkanay","30,823"],["Wata Pur","30,956"]]],["کندز","Kunduz","Kunduz",7,10,"1,062,429","1,285,276",[["Ali Abad","53,276"],["Archi","95,903"],["Chahar Dara","83,037"],["Imam Sahib","228,583"],["Khan Abad","156,489"],["Kunduz","365,529"],["Qalay-i-Zal","79,612"]]],["لغمان","Laghman","Mehtar Lam",5,7,"485,118","547,330",[["Alingar","109,343"],["Alishing","80,645"],["Dawlat Shah","37,599"],["Mihtarlam","146,727"],["Qarghayi","110,804"]]],["لوګر","Logar","Pul-e Alam",7,7,"434,374","482,037",[["Azra","22,985"],["Baraki Barak","99,210"],["Charkh","50,220"],["Kharwar","29,628"],["Khushi","27,236"],["Muhammad Agha","85,295"],["Puli Alam","119,800"]]],["ننګرهار","Nangarhar","Jalalabad",22,23,"1,642,369","1,914,300",[["Achin","53,999"],["Bati Kot","85,562"],["Bihsud","128,474"],["Chaparhar","68,156"],["Dara-i-Nur","45,571"],["Deh Bala","45,570"],["Dur Baba","26,306"],["Goshta","30,823"],["Hisarak","34,809"],["Jalalabad","271,867"],["Kama","86,890"],["Khogyani","147,745"],["Kot","58,857"],["Kuz Kunar","62,178"],["Lal Pur","23,117"],["Muhmand Dara","50,752"],["Nazyan","16,607"],["Pachir wa Agam","48,095"],["Rodat","78,121"],["Sherzad","74,932"],["Shinwar","67,758"],["Surkh Rod","136,180"]]],["نیمروز","Nimruz","Zaranj",5,6,"176,114","204,824",[["Chahar Burjak","29,893"],["Chakhansur","26,837"],["Kang","25,376"],["Khashrod","28,698"],["Zaranj","65,310"]]],["نورستان","Nuristan","Parun",8,10,"163,814","181,602",[["Bargi Matal","17,537"],["Du Ab","8,902"],["Kamdesh","28,564"],["Mandol","22,320"],["Nurgaram","36,536"],["Parun","15,279"],["Wama","12,489"],["Waygal","22,187"]]],["پکتیا","Paktia","Gardez",11,15,"545,336","679,646",[["Ahmadabad","31,488"],["Chamkanay","56,465"],["Dand wa Patan","30,027"],["Gardez","95,663"],["Jaji","71,212"],["Jani Khel (Paktya)","39,459"],["Lija Ahmad Khel","25,775"],["Sayid Karam","62,975"],["Shwak","6,245"],["Wuza Zadran","27,480"],["Zurmat","98,547"]]],["پکتیکا","Paktika","Sharana",19,25,"775,498","859,924",[["Barmal","77,006"],["Dila","47,848"],["Gayan","47,800"],["Gomal","46,586"],["Jani Khel (Paktika)","36,873"],["Mata Khan","27,189"],["Nika","17,041"],["Omna","23,811"],["Sar Hawza","37,053"],["Sarobi","38,855"],["Sharan","64,774"],["Turwo","11,266"],["Urgun","90,549"],["Wazakhwah","46,647"],["Wor Mamay","21,777"],["Yahya Khel","29,771"],["Yosuf Khel","29,193"],["Zarghun Shahr","42,044"],["Ziruk","39,415"]]],["پنجشیر","Panjshir","Bazarak",7,8,"157,438","188,377",[["Bazarak","21,257"],["Darah","15,677"],["Hissa-e-Awal (Khinj)","45,172"],["Paryan","16,740"],["Rukha","25,908"],["Shutul","12,356"],["Unaba","20,328"]]],["پروان","Parwan","Charikar",10,10,"737,700","820,797",[["Bagram","117,181"],["Charikar","202,210"],["Ghorband","109,342"],["Jabalussaraj","72,345"],["Kohi Safi","35,075"],["Salang","29,362"],["Sayd Khel","51,549"],["Shekh Ali","27,901"],["Shinwari","46,501"],["Surkhi Parsa","46,234"]]],["سمنګان","Samangan","Aybak",7,8,"430,489","573,322",[["Aybak","118,537"],["Dara-i-Sufi Bala","73,072"],["Dara-i-Sufi Payin","80,778"],["Feroz Nakhchir","14,747"],["Hazrati Sultan","46,766"],["Khuram Wa Sarbagh","45,039"],["Ruyi Du Ab","51,550"]]],["سرپل","Sar-e Pol","Sar-e Pol",7,11,"621,002","690,633",[["Balkhab","56,864"],["Gosfandi","64,038"],["Kohistanat","90,477"],["Sancharak","115,050"],["Sari Pul","176,994"],["Sayyad","61,646"],["Sozma Qala","55,933"]]],["تخار","Takhar","Taloqan",17,17,"1,093,092","1,218,330",[["Baharak (Takhar)","34,942"],["Bangi","39,725"],["Chah Ab","90,011"],["Chal","31,885"],["Darqad","30,424"],["Dashti Qala","36,137"],["Farkhar","53,051"],["Hazar Sumuch","15,545"],["Ishkamish","66,695"],["Kalafgan","39,858"],["Khwaja Bahawuddin","26,306"],["Khwaja Ghar","76,132"],["Namak Ab","13,817"],["Rustaq","186,144"],["Taluqan","258,724"],["Warsaj","42,914"],["Yangi Qala","50,782"]]],["اروزګان","Uruzgan","Tarinkot",5,7,"373,965","484,138",[["Chora","57,794"],["Dihrawud","69,213"],["Khas Urozgan","63,904"],["Shahidi Hassas","66,695"],["Tirin Kot","116,359"]]],["میدان وردګ","Wardak","Maidan Shahr",9,9,"660,258","732,105",[["Chaki Wardak","95,392"],["Day Mirdad","35,075"],["Hissa-e-Awali Behsud","41,850"],["Jaghatu (Maidan Wardak)","51,682"],["Jalrez","59,920"],["Markazi Bihsud","134,852"],["Maydan Shahr","45,787"],["Nirkh","64,436"],["Saydabad","131,264"]]],["زابل","Zabul","Qalat",11,12,"384,349","426,656",[["Arghandab (Zabul)","36,934"],["Atghar","14,059"],["Daichopan","44,508"],["Kakar (Khak-e-Afghan)","27,234"],["Mizan","21,623"],["Naw Bahar","24,534"],["Qalat","44,928"],["Shahjoy","79,889"],["Shamulzayi","36,515"],["Shinkay","31,911"],["Tarnak wa Jaldak","22,214"]]]];
 
-function mkD(id, name, pop2020, provName, cap, d2026, pop2026) {
+const RAW_DATES = [["asad-24","۲۴ اسد","د افغان مجاهدینو لخوا د امریکا د ماتې ورځ","ملي تاریخ","linear-gradient(135deg,#064e3b 0%,#0f766e 50%,#0284c7 100%)","د ۲۴ اسد ورځ چې د بهرني پوځي حضور په وړاندې د افغان مجاهدینو د بریا او د امریکا د ماتې د یاد په توګه یاده شوې ده.","په دې ورځ د هېواد د خپلواکۍ او حاکمیت د دفاع په لړ کې د افغان مجاهدینو د مقاومت او بریا یاد تازه کېږي او د ملي تاریخ د مهمو پېښو په توګه ثبت شوې ده."],["aug-19","۲۸ اسد / ۱۹ اګست","د خپلواکۍ ورځ او ملي ویاړ","خپلواکي","linear-gradient(135deg,#1d4ed8 0%,#4338ca 55%,#7c3aed 100%)","په افغانستان کې د خپلواکۍ د بېرته ترلاسه کولو او ملي هویت د پیاوړتیا یادګار.","دا ورځ د خپلواکۍ، ملي حاکمیت، او د هېواد د خودکفایۍ او پرمختګ د ارمانونو یادونه کوي. په اداري او کلتوري تاریخ کې د خپلواک تصمیم نیولو او د خپلې خاورې د ابادولو پیغام لري."],["admin-reforms","۲۴ حوت / ۱۴ مارچ","د اداري تشکیلاتو او ولایتي جوړښتونو پیاوړتیا","اداري نظم","linear-gradient(135deg,#9d174d 0%,#be185d 55%,#db2777 100%)","د ولایتونو، ولسوالیو، او خدماتي واحدونو د همغږۍ او تنظیم بهیر.","د ۳۴ ولایتونو او اړوندو ولسوالیو تر منځ منظم اداري تړاو، د ولسونو لاسرسی خدماتو ته، او د سیمه‌ییزې حکومتولۍ او پراختیا همغږي د پرمختګ بنسټیزې برخې دي."],["infra-drive","۱۵ ثور / ۵ مې","د اوبو، کانالونو او بیارغونې پروژو فصل","بیارغونه او ابادي","linear-gradient(135deg,#0369a1 0%,#0ea5e9 55%,#14b8a6 100%)","د اوبو زېرمو، کرنیزو کانالونو، سړکونو، او سیمه‌ییزو پروژو د چټک کار وخت.","د پسرلي او دوبي په میاشتو کې د سیندونو د اوبو مدیریت، د کرنیزو ځمکو خړوبونه، او د لارو او عامه تاسیساتو جوړول د خلکو په اقتصاد او ژوند مستقیم اغېز لري."],["heritage-day","۱۸ سنبله / ۹ سپتمبر","کلتوري میراث، ژبې او تاریخي هویت","کلتور او ادب","linear-gradient(135deg,#b45309 0%,#d97706 55%,#ea580c 100%)","د هېواد د تاریخي اثارو، علمي میراث، او د پښتو او دري ژبو د بډاینې یاد.","د افغانستان غني تاریخ، لرغوني اثار، ادبي خزانې، او د خلکو د ګډو ارزښتونو ساتنه د راتلونکو نسلونو لپاره د هویت او پوهې سرچینه ده."]];
+
+const ADMIN_DIVISIONS = RAW_DIVISIONS.map(function(row, idx) {
+  var pPs = row[0], pEn = row[1], cap = row[2], d20 = row[3], d26 = row[4], pop20 = row[5], pop26 = row[6], dists = row[7] || [];
   return {
-    id,
-    name,
-    pop2020,
-    provName,
-    cap,
-    d2026,
-    pop2026,
-    summary: `${name} د ${provName} ولایت (مرکز: ${cap}) له ولسوالیو څخه ده چې د ۲۰۲۰ کال اټکلي نفوس یې ${pop2020} دی.`,
-    details: `دا ولسوالۍ د ${provName} په اداري تشکیلاتو کې شامله ده. د ${provName} د ۲۰۲۶-۲۷ (۱۴۰۵) کال اټکلي نفوس ${pop2026} او د اداري واحدونو شمېر یې ${d2026} ښودل شوی، پداسې حال کې چې د دې ولسوالۍ وروستی خپور شوی ولسوالیز نفوس (د ۲۰۲۰ کال اټکل) ${pop2020} دی. د ولسوالیو جلا جغرافیایي مساحت په دې ۲۰۲۶-۲۷ احصایوي جدول کې نه دی درج شوی.`
+    id: "prov-" + idx,
+    name: pPs,
+    enName: pEn,
+    capital: cap,
+    districts2020Count: d20,
+    districts2026Count: d26,
+    pop2020: pop20,
+    pop2026: pop26,
+    districts: dists.map(function(d, dIdx) {
+      var dName = d[0], dPop20 = d[1];
+      return {
+        id: idx + "-" + dIdx,
+        name: dName,
+        pop2020: dPop20,
+        provName: pPs,
+        cap: cap,
+        d2026: d26,
+        pop2026: pop26,
+        summary: dName + " د " + pPs + " ولایت (مرکز: " + cap + ") له ولسوالیو څخه ده چې د ۲۰۲۰ کال اټکلي نفوس یې " + dPop20 + " دی.",
+        details: "دا ولسوالۍ د " + pPs + " په اداري تشکیلاتو کې شامله ده. د " + pPs + " د ۲۰۲۶-۲۷ (۱۴۰۵) کال اټکلي نفوس " + pop26 + " او د اداري واحدونو شمېر یې " + d26 + " ښودل شوی، پداسې حال کې چې د دې ولسوالۍ وروستی خپور شوی ولسوالیز نفوس (د ۲۰۲۰ کال اټکل) " + dPop20 + " دی. د ولسوالیو جلا جغرافیایي مساحت په دې ۲۰۲۶-۲۷ احصایوي جدول کې نه دی درج شوی."
+      };
+    })
   };
-}
+});
 
-const ADMIN_DIVISIONS = [
-  { id: "prov-0", name: "بدخشان", enName: "Badakhshan", capital: "Fayzabad", districts2020Count: 28, districts2026Count: 29, pop2020: "1,054,087", pop2026: "1,170,430", districts: [
-    mkD("0-0", "Arghanj Khwa", "18,201", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-1", "Argo", "88,616", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-2", "Baharak (Badakhshan)", "32,551", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-3", "Darayim", "69,618", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-4", "Darwaz-e-Payin (Mamay)", "29,893", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-5", "Darwazi Bala", "26,173", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-6", "Fayzabad (Badakhshan)", "77,154", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-7", "Ishkashim", "15,677", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-8", "Jurm", "42,671", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-9", "Khash", "43,046", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-10", "Khwahan", "18,734", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-11", "Kishim", "91,407", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-12", "Kohistan (Badakhshan)", "18,733", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-13", "Kuf Ab", "25,243", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-14", "Kuran wa Munjan", "10,761", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-15", "Maymay", "16,580", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-16", "Nusay", "22,944", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-17", "Raghistan", "44,773", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-18", "Shahri Buzurg", "59,123", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-19", "Shighnan", "31,487", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-20", "Shiki", "29,760", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-21", "Shuhada", "39,061", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-22", "Tagab (Badakhshan)", "28,895", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-23", "Tishkan", "31,203", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-24", "Wakhan", "17,976", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-25", "Warduj", "22,944", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-26", "Yaftali Sufla", "53,619", "بدخشان", "Fayzabad", 29, "1,170,430"),
-    mkD("0-27", "Yamgan", "26,645", "بدخشان", "Fayzabad", 29, "1,170,430")
-  ] },
-  { id: "prov-1", name: "بادغیس", enName: "Badghis", capital: "Qala-e Naw", districts2020Count: 7, districts2026Count: 10, pop2020: "549,583", pop2026: "595,439", districts: [
-    mkD("1-0", "Ab Kamari", "92,994", "بادغیس", "Qala-e Naw", 10, "595,439"),
-    mkD("1-1", "Ghormach", "58,348", "بادغیس", "Qala-e Naw", 10, "595,439"),
-    mkD("1-2", "Jawand", "69,192", "بادغیس", "Qala-e Naw", 10, "595,439"),
-    mkD("1-3", "Muqur (Badghis)", "34,274", "بادغیس", "Qala-e Naw", 10, "595,439"),
-    mkD("1-4", "Murghab", "117,128", "بادغیس", "Qala-e Naw", 10, "595,439"),
-    mkD("1-5", "Qadis", "99,586", "بادغیس", "Qala-e Naw", 10, "595,439"),
-    mkD("1-6", "Qala i Naw", "88,167", "بادغیس", "Qala-e Naw", 10, "595,439")
-  ] },
-  { id: "prov-2", name: "بغلان", enName: "Baghlan", capital: "Pul-e Khumri", districts2020Count: 15, districts2026Count: 16, pop2020: "1,014,634", pop2026: "1,133,168", districts: [
-    mkD("2-0", "Andarab", "29,289", "بغلان", "Pul-e Khumri", 16, "1,133,168"),
-    mkD("2-1", "Baghlani Jadid", "180,295", "بغلان", "Pul-e Khumri", 16, "1,133,168"),
-    mkD("2-2", "Burka", "58,314", "بغلان", "Pul-e Khumri", 16, "1,133,168"),
-    mkD("2-3", "Dahana i Ghuri", "67,481", "بغلان", "Pul-e Khumri", 16, "1,133,168"),
-    mkD("2-4", "Dih Salah", "33,015", "بغلان", "Pul-e Khumri", 16, "1,133,168"),
-    mkD("2-5", "Dushi", "72,188", "بغلان", "Pul-e Khumri", 16, "1,133,168"),
-    mkD("2-6", "Fereng wa Gharu", "19,327", "بغلان", "Pul-e Khumri", 16, "1,133,168"),
-    mkD("2-7", "Guzargahi Nur", "11,036", "بغلان", "Pul-e Khumri", 16, "1,133,168"),
-    mkD("2-8", "Khinjan", "34,274", "بغلان", "Pul-e Khumri", 16, "1,133,168"),
-    mkD("2-9", "Khost wa Fereng", "69,192", "بغلان", "Pul-e Khumri", 16, "1,133,168"),
-    mkD("2-10", "Khwaja Hijran", "27,634", "بغلان", "Pul-e Khumri", 16, "1,133,168"),
-    mkD("2-11", "Nahrin", "75,551", "بغلان", "Pul-e Khumri", 16, "1,133,168"),
-    mkD("2-12", "Pul-i Hisar", "30,785", "بغلان", "Pul-e Khumri", 16, "1,133,168"),
-    mkD("2-13", "Pul-i Khumri", "248,266", "بغلان", "Pul-e Khumri", 16, "1,133,168"),
-    mkD("2-14", "Tala wa Barfak", "36,479", "بغلان", "Pul-e Khumri", 16, "1,133,168")
-  ] },
-  { id: "prov-3", name: "بلخ", enName: "Balkh", capital: "Mazar-e-Sharif", districts2020Count: 15, districts2026Count: 16, pop2020: "1,509,183", pop2026: "1,632,054", districts: [
-    mkD("3-0", "Balkh", "143,727", "بلخ", "Mazar-e-Sharif", 16, "1,632,054"),
-    mkD("3-1", "Charbolak", "88,167", "بلخ", "Mazar-e-Sharif", 16, "1,632,054"),
-    mkD("3-2", "Charkint", "51,648", "بلخ", "Mazar-e-Sharif", 16, "1,632,054"),
-    mkD("3-3", "Chimtal", "124,016", "بلخ", "Mazar-e-Sharif", 16, "1,632,054"),
-    mkD("3-4", "Dawlatabad (Balkh)", "117,120", "بلخ", "Mazar-e-Sharif", 16, "1,632,054"),
-    mkD("3-5", "Dihdadi", "75,260", "بلخ", "Mazar-e-Sharif", 16, "1,632,054"),
-    mkD("3-6", "Kaldar", "23,310", "بلخ", "Mazar-e-Sharif", 16, "1,632,054"),
-    mkD("3-7", "Khulm", "81,382", "بلخ", "Mazar-e-Sharif", 16, "1,632,054"),
-    mkD("3-8", "Kishindih", "58,365", "بلخ", "Mazar-e-Sharif", 16, "1,632,054"),
-    mkD("3-9", "Marmul", "13,267", "بلخ", "Mazar-e-Sharif", 16, "1,632,054"),
-    mkD("3-10", "Mazar-i-Sharif", "484,492", "بلخ", "Mazar-e-Sharif", 16, "1,632,054"),
-    mkD("3-11", "Nahri Shahi", "52,854", "بلخ", "Mazar-e-Sharif", 16, "1,632,054"),
-    mkD("3-12", "Sholgara", "127,209", "بلخ", "Mazar-e-Sharif", 16, "1,632,054"),
-    mkD("3-13", "Shortepa", "63,318", "بلخ", "Mazar-e-Sharif", 16, "1,632,054"),
-    mkD("3-14", "Zari", "52,445", "بلخ", "Mazar-e-Sharif", 16, "1,632,054")
-  ] },
-  { id: "prov-4", name: "بامیان", enName: "Bamyan", capital: "Bamiyan", districts2020Count: 7, districts2026Count: 8, pop2020: "465,531", pop2026: "550,015", districts: [
-    mkD("4-0", "Bamyan", "105,638", "بامیان", "Bamiyan", 8, "550,015"),
-    mkD("4-1", "Kahmard", "39,303", "بامیان", "Bamiyan", 8, "550,015"),
-    mkD("4-2", "Panjab", "74,230", "بامیان", "Bamiyan", 8, "550,015"),
-    mkD("4-3", "Sayghan", "27,632", "بامیان", "Bamiyan", 8, "550,015"),
-    mkD("4-4", "Shibar", "35,635", "بامیان", "Bamiyan", 8, "550,015"),
-    mkD("4-5", "Waras", "107,044", "بامیان", "Bamiyan", 8, "550,015"),
-    mkD("4-6", "Yakawlang", "106,348", "بامیان", "Bamiyan", 8, "550,015")
-  ] },
-  { id: "prov-5", name: "دایکندي", enName: "Daykundi", capital: "Nili", districts2020Count: 9, districts2026Count: 9, pop2020: "516,504", pop2026: "572,587", districts: [
-    mkD("5-0", "Gizab (Daykundi)", "54,321", "دایکندي", "Nili", 9, "572,587"),
-    mkD("5-1", "Ishtarlay", "51,613", "دایکندي", "Nili", 9, "572,587"),
-    mkD("5-2", "Kajran", "33,053", "دایکندي", "Nili", 9, "572,587"),
-    mkD("5-3", "Khadir", "49,957", "دایکندي", "Nili", 9, "572,587"),
-    mkD("5-4", "Kiti", "62,095", "دایکندي", "Nili", 9, "572,587"),
-    mkD("5-5", "Miramor", "78,619", "دایکندي", "Nili", 9, "572,587"),
-    mkD("5-6", "Nili", "46,274", "دایکندي", "Nili", 9, "572,587"),
-    mkD("5-7", "Sangtakht", "55,708", "دایکندي", "Nili", 9, "572,587"),
-    mkD("5-8", "Shahristan", "81,289", "دایکندي", "Nili", 9, "572,587")
-  ] },
-  { id: "prov-6", name: "فراه", enName: "Farah", capital: "Farah", districts2020Count: 11, districts2026Count: 12, pop2020: "563,026", pop2026: "626,043", districts: [
-    mkD("6-0", "Anar Dara", "34,373", "فراه", "Farah", 12, "626,043"),
-    mkD("6-1", "Bakwa", "45,738", "فراه", "Farah", 12, "626,043"),
-    mkD("6-2", "Bala Buluk", "82,049", "فراه", "Farah", 12, "626,043"),
-    mkD("6-3", "Farah", "143,727", "فراه", "Farah", 12, "626,043"),
-    mkD("6-4", "Gulistan", "58,348", "فراه", "Farah", 12, "626,043"),
-    mkD("6-5", "Khaki Safed", "35,442", "فراه", "Farah", 12, "626,043"),
-    mkD("6-6", "Lash wa Juwayn", "34,637", "فراه", "Farah", 12, "626,043"),
-    mkD("6-7", "Parchaman", "57,108", "فراه", "Farah", 12, "626,043"),
-    mkD("6-8", "Pur Chaman", "50,625", "فراه", "Farah", 12, "626,043"),
-    mkD("6-9", "Qala i Kah", "38,401", "فراه", "Farah", 12, "626,043"),
-    mkD("6-10", "Shib Koh", "26,645", "فراه", "Farah", 12, "626,043")
-  ] },
-  { id: "prov-7", name: "فاریاب", enName: "Faryab", capital: "Maymana", districts2020Count: 14, districts2026Count: 19, pop2020: "1,109,223", pop2026: "1,235,866", districts: [
-    mkD("7-0", "Almar", "82,068", "فاریاب", "Maymana", 19, "1,235,866"),
-    mkD("7-1", "Andkhoy", "46,277", "فاریاب", "Maymana", 19, "1,235,866"),
-    mkD("7-2", "Bilchiragh", "61,158", "فاریاب", "Maymana", 19, "1,235,866"),
-    mkD("7-3", "Dawlatabad (Faryab)", "56,089", "فاریاب", "Maymana", 19, "1,235,866"),
-    mkD("7-4", "Gurziwan", "81,554", "فاریاب", "Maymana", 19, "1,235,866"),
-    mkD("7-5", "Khan Chaharbagh", "27,676", "فاریاب", "Maymana", 19, "1,235,866"),
-    mkD("7-6", "Khawja Sabz Posh", "58,348", "فاریاب", "Maymana", 19, "1,235,866"),
-    mkD("7-7", "Kohistan (Faryab)", "56,770", "فاریاب", "Maymana", 19, "1,235,866"),
-    mkD("7-8", "Maymana", "163,404", "فاریاب", "Maymana", 19, "1,235,866"),
-    mkD("7-9", "Pashtun Kot", "205,744", "فاریاب", "Maymana", 19, "1,235,866"),
-    mkD("7-10", "Qaramqul", "25,759", "فاریاب", "Maymana", 19, "1,235,866"),
-    mkD("7-11", "Qaysar", "158,346", "فاریاب", "Maymana", 19, "1,235,866"),
-    mkD("7-12", "Qurghan", "51,694", "فاریاب", "Maymana", 19, "1,235,866"),
-    mkD("7-13", "Shirin Tagab", "91,488", "فاریاب", "Maymana", 19, "1,235,866")
-  ] },
-  { id: "prov-8", name: "غزني", enName: "Ghazni", capital: "Ghazni", districts2020Count: 19, districts2026Count: 19, pop2020: "1,362,504", pop2026: "1,513,487", districts: [
-    mkD("8-0", "Ab Band", "33,221", "غزني", "Ghazni", 19, "1,513,487"),
-    mkD("8-1", "Ajristan", "31,203", "غزني", "Ghazni", 19, "1,513,487"),
-    mkD("8-2", "Andar", "139,349", "غزني", "Ghazni", 19, "1,513,487"),
-    mkD("8-3", "Dih Yak", "52,704", "غزني", "Ghazni", 19, "1,513,487"),
-    mkD("8-4", "Gelan", "66,972", "غزني", "Ghazni", 19, "1,513,487"),
-    mkD("8-5", "Ghazni", "184,965", "غزني", "Ghazni", 19, "1,513,487"),
-    mkD("8-6", "Giro", "43,395", "غزني", "Ghazni", 19, "1,513,487"),
-    mkD("8-7", "Jaghatu (Ghazni)", "37,315", "غزني", "Ghazni", 19, "1,513,487"),
-    mkD("8-8", "Jaghori", "202,944", "غزني", "Ghazni", 19, "1,513,487"),
-    mkD("8-9", "Khwaja Umari", "23,667", "غزني", "Ghazni", 19, "1,513,487"),
-    mkD("8-10", "Malistan", "96,262", "غزني", "Ghazni", 19, "1,513,487"),
-    mkD("8-11", "Muqur (Ghazni)", "56,081", "غزني", "Ghazni", 19, "1,513,487"),
-    mkD("8-12", "Nawa", "36,307", "غزني", "Ghazni", 19, "1,513,487"),
-    mkD("8-13", "Nawur", "105,650", "غزني", "Ghazni", 19, "1,513,487"),
-    mkD("8-14", "Qarabagh (Ghazni)", "156,743", "غزني", "Ghazni", 19, "1,513,487"),
-    mkD("8-15", "Rashidan", "22,947", "غزني", "Ghazni", 19, "1,513,487"),
-    mkD("8-16", "Waghaz", "46,248", "غزني", "Ghazni", 19, "1,513,487"),
-    mkD("8-17", "Walimuha", "21,797", "غزني", "Ghazni", 19, "1,513,487"),
-    mkD("8-18", "Zana Khan", "16,580", "غزني", "Ghazni", 19, "1,513,487")
-  ] },
-  { id: "prov-9", name: "غور", enName: "Ghor", capital: "Firozkoh (Chaghcharan)", districts2020Count: 10, districts2026Count: 13, pop2020: "743,421", pop2026: "862,360", districts: [
-    mkD("9-0", "Chaghcharan", "146,294", "غور", "Firozkoh (Chaghcharan)", 13, "862,360"),
-    mkD("9-1", "Charsada", "33,004", "غور", "Firozkoh (Chaghcharan)", 13, "862,360"),
-    mkD("9-2", "Dawlat Yar", "41,284", "غور", "Firozkoh (Chaghcharan)", 13, "862,360"),
-    mkD("9-3", "Du Layna", "45,738", "غور", "Firozkoh (Chaghcharan)", 13, "862,360"),
-    mkD("9-4", "Lal wa Sarjangal", "134,884", "غور", "Firozkoh (Chaghcharan)", 13, "862,360"),
-    mkD("9-5", "Pasaband", "113,121", "غور", "Firozkoh (Chaghcharan)", 13, "862,360"),
-    mkD("9-6", "Saghar", "43,727", "غور", "Firozkoh (Chaghcharan)", 13, "862,360"),
-    mkD("9-7", "Shahrak", "71,365", "غور", "Firozkoh (Chaghcharan)", 13, "862,360"),
-    mkD("9-8", "Taywara", "106,650", "غور", "Firozkoh (Chaghcharan)", 13, "862,360"),
-    mkD("9-9", "Tulak", "62,894", "غور", "Firozkoh (Chaghcharan)", 13, "862,360")
-  ] },
-  { id: "prov-10", name: "هلمند", enName: "Helmand", capital: "Lashkar Gah", districts2020Count: 13, districts2026Count: 19, pop2020: "1,396,743", pop2026: "1,608,253", districts: [
-    mkD("10-0", "Baghran", "108,872", "هلمند", "Lashkar Gah", 19, "1,608,253"),
-    mkD("10-1", "Dishu", "27,634", "هلمند", "Lashkar Gah", 19, "1,608,253"),
-    mkD("10-2", "Garamsir", "117,128", "هلمند", "Lashkar Gah", 19, "1,608,253"),
-    mkD("10-3", "Garmsir / Nad Ali", "134,884", "هلمند", "Lashkar Gah", 19, "1,608,253"),
-    mkD("10-4", "Kajaki", "84,965", "هلمند", "Lashkar Gah", 19, "1,608,253"),
-    mkD("10-5", "Khanashin", "16,580", "هلمند", "Lashkar Gah", 19, "1,608,253"),
-    mkD("10-6", "Lashkargah", "205,744", "هلمند", "Lashkar Gah", 19, "1,608,253"),
-    mkD("10-7", "Musa Qala", "72,188", "هلمند", "Lashkar Gah", 19, "1,608,253"),
-    mkD("10-8", "Nahr-i-Saraj", "158,346", "هلمند", "Lashkar Gah", 19, "1,608,253"),
-    mkD("10-9", "Nawzad", "61,158", "هلمند", "Lashkar Gah", 19, "1,608,253"),
-    mkD("10-10", "Sangin", "75,551", "هلمند", "Lashkar Gah", 19, "1,608,253"),
-    mkD("10-11", "Washir", "24,256", "هلمند", "Lashkar Gah", 19, "1,608,253"),
-    mkD("10-12", "Marja", "98,425", "هلمند", "Lashkar Gah", 19, "1,608,253")
-  ] },
-  { id: "prov-11", name: "هرات", enName: "Herat", capital: "Herat", districts2020Count: 16, districts2026Count: 20, pop2020: "1,986,411", pop2026: "2,434,811", districts: [
-    mkD("11-0", "Adraskan", "58,348", "هرات", "Herat", 20, "2,434,811"),
-    mkD("11-1", "Chisht-i-Sharif", "27,676", "هرات", "Herat", 20, "2,434,811"),
-    mkD("11-2", "Farsi", "33,221", "هرات", "Herat", 20, "2,434,811"),
-    mkD("11-3", "Ghoryan", "99,586", "هرات", "Herat", 20, "2,434,811"),
-    mkD("11-4", "Gulran", "105,650", "هرات", "Herat", 20, "2,434,811"),
-    mkD("11-5", "Guzara", "163,404", "هرات", "Herat", 20, "2,434,811"),
-    mkD("11-6", "Herat", "574,276", "هرات", "Herat", 20, "2,434,811"),
-    mkD("11-7", "Injil", "268,945", "هرات", "Herat", 20, "2,434,811"),
-    mkD("11-8", "Karukh", "69,192", "هرات", "Herat", 20, "2,434,811"),
-    mkD("11-9", "Kohsan", "58,365", "هرات", "Herat", 20, "2,434,811"),
-    mkD("11-10", "Kushk", "143,727", "هرات", "Herat", 20, "2,434,811"),
-    mkD("11-11", "Kushki Kuhna", "52,854", "هرات", "Herat", 20, "2,434,811"),
-    mkD("11-12", "Obe", "82,914", "هرات", "Herat", 20, "2,434,811"),
-    mkD("11-13", "Pashtun Zarghun", "108,872", "هرات", "Herat", 20, "2,434,811"),
-    mkD("11-14", "Shindand", "205,744", "هرات", "Herat", 20, "2,434,811"),
-    mkD("11-15", "Zinda Jan", "63,318", "هرات", "Herat", 20, "2,434,811")
-  ] },
-  { id: "prov-12", name: "جوزجان", enName: "Jawzjan", capital: "Sheberghan", districts2020Count: 11, districts2026Count: 11, pop2020: "602,082", pop2026: "673,312", districts: [
-    mkD("12-0", "Aqcha", "51,694", "جوزجان", "Sheberghan", 11, "673,312"),
-    mkD("12-1", "Darzab", "58,348", "جوزجان", "Sheberghan", 11, "673,312"),
-    mkD("12-2", "Fayzabad (Jawzjan)", "46,277", "جوزجان", "Sheberghan", 11, "673,312"),
-    mkD("12-3", "Khamyab", "15,677", "جوزجان", "Sheberghan", 11, "673,312"),
-    mkD("12-4", "Khangah", "27,634", "جوزجان", "Sheberghan", 11, "673,312"),
-    mkD("12-5", "Khwaja Du Koh", "29,760", "جوزجان", "Sheberghan", 11, "673,312"),
-    mkD("12-6", "Mardyan", "43,727", "جوزجان", "Sheberghan", 11, "673,312"),
-    mkD("12-7", "Mingajik", "45,738", "جوزجان", "Sheberghan", 11, "673,312"),
-    mkD("12-8", "Qarqin", "28,895", "جوزجان", "Sheberghan", 11, "673,312"),
-    mkD("12-9", "Qush Tepa", "28,895", "جوزجان", "Sheberghan", 11, "673,312"),
-    mkD("12-10", "Sheberghan", "218,576", "جوزجان", "Sheberghan", 11, "673,312")
-  ] },
-  { id: "prov-13", name: "کابل", enName: "Kabul", capital: "Kabul", districts2020Count: 15, districts2026Count: 15, pop2020: "5,204,667", pop2026: "6,387,702", districts: [
-    mkD("13-0", "Bagrami", "69,192", "کابل", "Kabul", 15, "6,387,702"),
-    mkD("13-1", "Chahar Asyab", "46,274", "کابل", "Kabul", 15, "6,387,702"),
-    mkD("13-2", "Deh Sabz", "61,158", "کابل", "Kabul", 15, "6,387,702"),
-    mkD("13-3", "Farza", "25,759", "کابل", "Kabul", 15, "6,387,702"),
-    mkD("13-4", "Guldara", "24,256", "کابل", "Kabul", 15, "6,387,702"),
-    mkD("13-5", "Istalif", "34,373", "کابل", "Kabul", 15, "6,387,702"),
-    mkD("13-6", "Kabul", "4,434,550", "کابل", "Kabul", 15, "6,387,702"),
-    mkD("13-7", "Kalakan", "32,551", "کابل", "Kabul", 15, "6,387,702"),
-    mkD("13-8", "Khaki Jabbar", "15,677", "کابل", "Kabul", 15, "6,387,702"),
-    mkD("13-9", "Mir Bacha Kot", "61,158", "کابل", "Kabul", 15, "6,387,702"),
-    mkD("13-10", "Paghman", "134,884", "کابل", "Kabul", 15, "6,387,702"),
-    mkD("13-11", "Qarabagh (Kabul)", "82,914", "کابل", "Kabul", 15, "6,387,702"),
-    mkD("13-12", "Shakardara", "91,407", "کابل", "Kabul", 15, "6,387,702"),
-    mkD("13-13", "Surobi", "58,348", "کابل", "Kabul", 15, "6,387,702"),
-    mkD("13-14", "Musahi", "27,676", "کابل", "Kabul", 15, "6,387,702")
-  ] },
-  { id: "prov-14", name: "کندهار", enName: "Kandahar", capital: "Kandahar", districts2020Count: 16, districts2026Count: 20, pop2020: "1,334,493", pop2026: "1,604,103", districts: [
-    mkD("14-0", "Arghandab (Kandahar)", "69,192", "کندهار", "Kandahar", 20, "1,604,103"),
-    mkD("14-1", "Arghistan", "38,401", "کندهار", "Kandahar", 20, "1,604,103"),
-    mkD("14-2", "Daman", "41,284", "کندهار", "Kandahar", 20, "1,604,103"),
-    mkD("14-3", "Ghorak", "10,761", "کندهار", "Kandahar", 20, "1,604,103"),
-    mkD("14-4", "Kandahar", "614,254", "کندهار", "Kandahar", 20, "1,604,103"),
-    mkD("14-5", "Khakrez", "26,645", "کندهار", "Kandahar", 20, "1,604,103"),
-    mkD("14-6", "Maruf", "35,635", "کندهار", "Kandahar", 20, "1,604,103"),
-    mkD("14-7", "Maywand", "63,318", "کندهار", "Kandahar", 20, "1,604,103"),
-    mkD("14-8", "Miya Nishin", "16,580", "کندهار", "Kandahar", 20, "1,604,103"),
-    mkD("14-9", "Nish", "14,059", "کندهار", "Kandahar", 20, "1,604,103"),
-    mkD("14-10", "Panjwai", "91,407", "کندهار", "Kandahar", 20, "1,604,103"),
-    mkD("14-11", "Reg", "10,761", "کندهار", "Kandahar", 20, "1,604,103"),
-    mkD("14-12", "Shah Wali Kot", "49,957", "کندهار", "Kandahar", 20, "1,604,103"),
-    mkD("14-13", "Shorabak", "13,267", "کندهار", "Kandahar", 20, "1,604,103"),
-    mkD("14-14", "Spin Boldak", "117,128", "کندهار", "Kandahar", 20, "1,604,103"),
-    mkD("14-15", "Zhari", "105,637", "کندهار", "Kandahar", 20, "1,604,103")
-  ] },
-  { id: "prov-15", name: "کاپیسا", enName: "Kapisa", capital: "Mahmud-i Raqi", districts2020Count: 7, districts2026Count: 7, pop2020: "488,298", pop2026: "541,394", districts: [
-    mkD("15-0", "Alasay", "43,727", "کاپیسا", "Mahmud-i Raqi", 7, "541,394"),
-    mkD("15-1", "Hesa Awal Kohistan", "46,274", "کاپیسا", "Mahmud-i Raqi", 7, "541,394"),
-    mkD("15-2", "Hesa Duwum Kohistan", "45,738", "کاپیسا", "Mahmud-i Raqi", 7, "541,394"),
-    mkD("15-3", "Koh Band", "24,256", "کاپیسا", "Mahmud-i Raqi", 7, "541,394"),
-    mkD("15-4", "Mahmud Raqi", "63,318", "کاپیسا", "Mahmud-i Raqi", 7, "541,394"),
-    mkD("15-5", "Nijrab", "124,016", "کاپیسا", "Mahmud-i Raqi", 7, "541,394"),
-    mkD("15-6", "Tagab (Kapisa)", "140,462", "کاپیسا", "Mahmud-i Raqi", 7, "541,394")
-  ] },
-  { id: "prov-16", name: "خوست", enName: "Khost", capital: "Khost", districts2020Count: 13, districts2026Count: 13, pop2020: "636,522", pop2026: "706,226", districts: [
-    mkD("16-0", "Bak", "24,256", "خوست", "Khost", 13, "706,226"),
-    mkD("16-1", "Gurbuz", "33,221", "خوست", "Khost", 13, "706,226"),
-    mkD("16-2", "Jaji Maydan", "26,645", "خوست", "Khost", 13, "706,226"),
-    mkD("16-3", "Khost (Matun)", "163,404", "خوست", "Khost", 13, "706,226"),
-    mkD("16-4", "Mandozayi", "69,192", "خوست", "Khost", 13, "706,226"),
-    mkD("16-5", "Musa Khel (Khost)", "45,738", "خوست", "Khost", 13, "706,226"),
-    mkD("16-6", "Nadir Shah Kot", "38,401", "خوست", "Khost", 13, "706,226"),
-    mkD("16-7", "Qalandar", "12,374", "خوست", "Khost", 13, "706,226"),
-    mkD("16-8", "Sabari", "99,586", "خوست", "Khost", 13, "706,226"),
-    mkD("16-9", "Shamul", "14,059", "خوست", "Khost", 13, "706,226"),
-    mkD("16-10", "Spera", "31,203", "خوست", "Khost", 13, "706,226"),
-    mkD("16-11", "Tani", "63,318", "خوست", "Khost", 13, "706,226"),
-    mkD("16-12", "Tere Zayi", "51,694", "خوست", "Khost", 13, "706,226")
-  ] },
-  { id: "prov-17", name: "کونړ", enName: "Kunar", capital: "Asadabad", districts2020Count: 15, districts2026Count: 16, pop2020: "479,896", pop2026: "554,320", districts: [
-    mkD("17-0", "Asadabad", "43,727", "کونړ", "Asadabad", 16, "554,320"),
-    mkD("17-1", "Bar Kunar", "24,256", "کونړ", "Asadabad", 16, "554,320"),
-    mkD("17-2", "Chapa Dara", "35,635", "کونړ", "Asadabad", 16, "554,320"),
-    mkD("17-3", "Chawkay", "38,401", "کونړ", "Asadabad", 16, "554,320"),
-    mkD("17-4", "Dangam", "18,733", "کونړ", "Asadabad", 16, "554,320"),
-    mkD("17-5", "Ghaziabad", "14,059", "کونړ", "Asadabad", 16, "554,320"),
-    mkD("17-6", "Khas Kunar", "41,284", "کونړ", "Asadabad", 16, "554,320"),
-    mkD("17-7", "Marawara", "20,456", "کونړ", "Asadabad", 16, "554,320"),
-    mkD("17-8", "Narang", "34,373", "کونړ", "Asadabad", 16, "554,320"),
-    mkD("17-9", "Nari", "26,645", "کونړ", "Asadabad", 16, "554,320"),
-    mkD("17-10", "Nurgal", "33,221", "کونړ", "Asadabad", 16, "554,320"),
-    mkD("17-11", "Pech", "51,694", "کونړ", "Asadabad", 16, "554,320"),
-    mkD("17-12", "Shigal wa Sheltan", "45,738", "کونړ", "Asadabad", 16, "554,320"),
-    mkD("17-13", "Sirkanay", "28,895", "کونړ", "Asadabad", 16, "554,320"),
-    mkD("17-14", "Watapur", "24,256", "کونړ", "Asadabad", 16, "554,320")
-  ] },
-  { id: "prov-18", name: "کندز", enName: "Kunduz", capital: "Kunduz", districts2020Count: 7, districts2026Count: 10, pop2020: "1,062,429", pop2026: "1,285,276", districts: [
-    mkD("18-0", "Aliabad", "58,348", "کندز", "Kunduz", 10, "1,285,276"),
-    mkD("18-1", "Archichi", "105,650", "کندز", "Kunduz", 10, "1,285,276"),
-    mkD("18-2", "Chahar Dara", "88,167", "کندز", "Kunduz", 10, "1,285,276"),
-    mkD("18-3", "Imam Sahib", "268,945", "کندز", "Kunduz", 10, "1,285,276"),
-    mkD("18-4", "Khan Abad", "184,965", "کندز", "Kunduz", 10, "1,285,276"),
-    mkD("18-5", "Kunduz", "374,746", "کندز", "Kunduz", 10, "1,285,276"),
-    mkD("18-6", "Qalay-i-Zal", "23,310", "کندز", "Kunduz", 10, "1,285,276")
-  ] },
-  { id: "prov-19", name: "لغمان", enName: "Laghman", capital: "Mehtar Lam", districts2020Count: 5, districts2026Count: 7, pop2020: "485,118", pop2026: "547,330", districts: [
-    mkD("19-0", "Alingar", "108,872", "لغمان", "Mehtar Lam", 7, "547,330"),
-    mkD("19-1", "Alishing", "82,914", "لغمان", "Mehtar Lam", 7, "547,330"),
-    mkD("19-2", "Dawlat Shah", "38,401", "لغمان", "Mehtar Lam", 7, "547,330"),
-    mkD("19-3", "Mehtarlam", "143,727", "لغمان", "Mehtar Lam", 7, "547,330"),
-    mkD("19-4", "Qarghayi", "105,650", "لغمان", "Mehtar Lam", 7, "547,330")
-  ] },
-  { id: "prov-20", name: "لوګر", enName: "Logar", capital: "Pul-e Alam", districts2020Count: 7, districts2026Count: 7, pop2020: "434,374", pop2026: "482,037", districts: [
-    mkD("20-0", "Azra", "25,759", "لوګر", "Pul-e Alam", 7, "482,037"),
-    mkD("20-1", "Baraki Barak", "108,872", "لوګر", "Pul-e Alam", 7, "482,037"),
-    mkD("20-2", "Charkh", "49,957", "لوګر", "Pul-e Alam", 7, "482,037"),
-    mkD("20-3", "Kharwar", "31,203", "لوګر", "Pul-e Alam", 7, "482,037"),
-    mkD("20-4", "Khushi", "28,895", "لوګر", "Pul-e Alam", 7, "482,037"),
-    mkD("20-5", "Mohammad Agha", "82,914", "لوګر", "Pul-e Alam", 7, "482,037"),
-    mkD("20-6", "Pul-i-Alam", "117,128", "لوګر", "Pul-e Alam", 7, "482,037")
-  ] },
-  { id: "prov-21", name: "ننګرهار", enName: "Nangarhar", capital: "Jalalabad", districts2020Count: 22, districts2026Count: 23, pop2020: "1,642,369", pop2026: "1,914,300", districts: [
-    mkD("21-0", "Achin", "108,872", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-1", "Bati Kot", "82,914", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-2", "Behsud", "124,016", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-3", "Chaparhar", "69,192", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-4", "Dara-i-Nur", "43,727", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-5", "Deh Bala", "134,884", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-6", "Dur Baba", "16,580", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-7", "Goshta", "27,676", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-8", "Hisarak", "35,635", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-9", "Jalalabad", "268,945", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-10", "Kama", "88,167", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-11", "Khogyani", "134,884", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-12", "Kot", "49,957", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-13", "Kuz Kunar", "58,348", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-14", "Lalpur", "24,256", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-15", "Mohmand Dara", "46,274", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-16", "Nazyan", "18,733", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-17", "Pachir Wa Agam", "49,957", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-18", "Rodat", "75,551", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-19", "Sherzad", "75,551", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-20", "Shinwar", "72,188", "ننګرهار", "Jalalabad", 23, "1,914,300"),
-    mkD("21-21", "Surkh Rod", "117,128", "ننګرهار", "Jalalabad", 23, "1,914,300")
-  ] },
-  { id: "prov-22", name: "نیمروز", enName: "Nimroz", capital: "Zaranj", districts2020Count: 5, districts2026Count: 6, pop2020: "176,114", pop2026: "204,824", districts: [
-    mkD("22-0", "Chahar Burjak", "18,733", "نیمروز", "Zaranj", 6, "204,824"),
-    mkD("22-1", "Chakhansur", "16,580", "نیمروز", "Zaranj", 6, "204,824"),
-    mkD("22-2", "Kang", "16,580", "نیمروز", "Zaranj", 6, "204,824"),
-    mkD("22-3", "Khash Rod", "24,256", "نیمروز", "Zaranj", 6, "204,824"),
-    mkD("22-4", "Zaranj", "105,650", "نیمروز", "Zaranj", 6, "204,824")
-  ] },
-  { id: "prov-23", name: "نورستان", enName: "Nuristan", capital: "Parun", districts2020Count: 8, districts2026Count: 10, pop2020: "163,814", pop2026: "181,602", districts: [
-    mkD("23-0", "Barg-i Matal", "18,733", "نورستان", "Parun", 10, "181,602"),
-    mkD("23-1", "Du Ab", "14,059", "نورستان", "Parun", 10, "181,602"),
-    mkD("23-2", "Kamdesh", "26,645", "نورستان", "Parun", 10, "181,602"),
-    mkD("23-3", "Mandol", "24,256", "نورستان", "Parun", 10, "181,602"),
-    mkD("23-4", "Nurgaram", "35,635", "نورستان", "Parun", 10, "181,602"),
-    mkD("23-5", "Parun", "15,677", "نورستان", "Parun", 10, "181,602"),
-    mkD("23-6", "Wama", "16,580", "نورستان", "Parun", 10, "181,602"),
-    mkD("23-7", "Waygal", "20,456", "نورستان", "Parun", 10, "181,602")
-  ] },
-  { id: "prov-24", name: "پکتیا", enName: "Paktia", capital: "Gardez", districts2020Count: 11, districts2026Count: 15, pop2020: "545,336", pop2026: "679,646", districts: [
-    mkD("24-0", "Ahmadabad", "25,759", "پکتیا", "Gardez", 15, "679,646"),
-    mkD("24-1", "Chamkani", "58,348", "پکتیا", "Gardez", 15, "679,646"),
-    mkD("24-2", "Dand Wa Patan", "41,284", "پکتیا", "Gardez", 15, "679,646"),
-    mkD("24-3", "Gardez", "91,407", "پکتیا", "Gardez", 15, "679,646"),
-    mkD("24-4", "Jaji", "69,192", "پکتیا", "Gardez", 15, "679,646"),
-    mkD("24-5", "Jani Khel (Paktia)", "38,401", "پکتیا", "Gardez", 15, "679,646"),
-    mkD("24-6", "Lija Ahmad Khel", "24,256", "پکتیا", "Gardez", 15, "679,646"),
-    mkD("24-7", "Sayed Karam", "49,957", "پکتیا", "Gardez", 15, "679,646"),
-    mkD("24-8", "Shwak", "16,580", "پکتیا", "Gardez", 15, "679,646"),
-    mkD("24-9", "Wuza Zadran", "20,456", "پکتیا", "Gardez", 15, "679,646"),
-    mkD("24-10", "Zurmat", "105,650", "پکتیا", "Gardez", 15, "679,646")
-  ] },
-  { id: "prov-25", name: "پکتیکا", enName: "Paktika", capital: "Sharana", districts2020Count: 19, districts2026Count: 25, pop2020: "775,498", pop2026: "859,924", districts: [
-    mkD("25-0", "Barmal", "51,694", "پکتیکا", "Sharana", 25, "859,924"),
-    mkD("25-1", "Dila", "38,401", "پکتیکا", "Sharana", 25, "859,924"),
-    mkD("25-2", "Gayan", "41,284", "پکتیکا", "Sharana", 25, "859,924"),
-    mkD("25-3", "Gomal", "33,221", "پکتیکا", "Sharana", 25, "859,924"),
-    mkD("25-4", "Jani Khel (Paktika)", "35,635", "پکتیکا", "Sharana", 25, "859,924"),
-    mkD("25-5", "Mata Khan", "24,256", "پکتیکا", "Sharana", 25, "859,924"),
-    mkD("25-6", "Nika", "18,733", "پکتیکا", "Sharana", 25, "859,924"),
-    mkD("25-7", "Omna", "31,203", "پکتیکا", "Sharana", 25, "859,924"),
-    mkD("25-8", "Sar Hawza", "25,759", "پکتیکا", "Sharana", 25, "859,924"),
-    mkD("25-9", "Sarobi (Paktika)", "22,944", "پکتیکا", "Sharana", 25, "859,924"),
-    mkD("25-10", "Sharana", "58,348", "پکتیکا", "Sharana", 25, "859,924"),
-    mkD("25-11", "Terwa", "20,456", "پکتیکا", "Sharana", 25, "859,924"),
-    mkD("25-12", "Urgun", "82,914", "پکتیکا", "Sharana", 25, "859,924"),
-    mkD("25-13", "Waza Khwa", "38,401", "پکتیکا", "Sharana", 25, "859,924"),
-    mkD("25-14", "Wor Mamay", "24,256", "پکتیکا", "Sharana", 25, "859,924"),
-    mkD("25-15", "Yahya Khel", "33,221", "پکتیکا", "Sharana", 25, "859,924"),
-    mkD("25-16", "Yosuf Khel", "41,284", "پکتیکا", "Sharana", 25, "859,924"),
-    mkD("25-17", "Zarghun Shahr", "45,738", "پکتیکا", "Sharana", 25, "859,924"),
-    mkD("25-18", "Ziruk", "49,957", "پکتیکا", "Sharana", 25, "859,924")
-  ] },
-  { id: "prov-26", name: "پنجشیر", enName: "Panjshir", capital: "Bazarak", districts2020Count: 7, districts2026Count: 8, pop2020: "157,438", pop2026: "188,377", districts: [
-    mkD("26-0", "Abshar", "16,580", "پنجشیر", "Bazarak", 8, "188,377"),
-    mkD("26-1", "Anaba", "18,733", "پنجشیر", "Bazarak", 8, "188,377"),
-    mkD("26-2", "Bazarak", "23,310", "پنجشیر", "Bazarak", 8, "188,377"),
-    mkD("26-3", "Dara", "16,580", "پنجشیر", "Bazarak", 8, "188,377"),
-    mkD("26-4", "Khinj", "20,456", "پنجشیر", "Bazarak", 8, "188,377"),
-    mkD("26-5", "Paryan", "16,580", "پنجشیر", "Bazarak", 8, "188,377"),
-    mkD("26-6", "Rokha", "24,256", "پنجشیر", "Bazarak", 8, "188,377"),
-    mkD("26-7", "Shotul", "14,059", "پنجشیر", "Bazarak", 8, "188,377")
-  ] },
-  { id: "prov-27", name: "پروان", enName: "Parwan", capital: "Charikar", districts2020Count: 10, districts2026Count: 10, pop2020: "737,700", pop2026: "820,797", districts: [
-    mkD("27-0", "Bagram", "117,128", "پروان", "Charikar", 10, "820,797"),
-    mkD("27-1", "Charikar", "194,256", "پروان", "Charikar", 10, "820,797"),
-    mkD("27-2", "Ghorband", "105,650", "پروان", "Charikar", 10, "820,797"),
-    mkD("27-3", "Jabal Saraj", "69,192", "پروان", "Charikar", 10, "820,797"),
-    mkD("27-4", "Kohi Safi", "38,401", "پروان", "Charikar", 10, "820,797"),
-    mkD("27-5", "Salang", "26,645", "پروان", "Charikar", 10, "820,797"),
-    mkD("27-6", "Sayed Khel", "49,957", "پروان", "Charikar", 10, "820,797"),
-    mkD("27-7", "Shinwari", "45,738", "پروان", "Charikar", 10, "820,797"),
-    mkD("27-8", "Siah Gerd", "58,348", "پروان", "Charikar", 10, "820,797"),
-    mkD("27-9", "Surkhi Parsa", "46,274", "پروان", "Charikar", 10, "820,797")
-  ] },
-  { id: "prov-28", name: "سمنګان", enName: "Samangan", capital: "Aybak", districts2020Count: 7, districts2026Count: 8, pop2020: "430,489", pop2026: "573,322", districts: [
-    mkD("28-0", "Aybak", "117,128", "سمنګان", "Aybak", 8, "573,322"),
-    mkD("28-1", "Dara-i-Suf Bala", "69,192", "سمنګان", "Aybak", 8, "573,322"),
-    mkD("28-2", "Dara-i-Suf Payin", "75,551", "سمنګان", "Aybak", 8, "573,322"),
-    mkD("28-3", "Feroz Nakhchir", "18,733", "سمنګان", "Aybak", 8, "573,322"),
-    mkD("28-4", "Hazrati Sultan", "49,957", "سمنګان", "Aybak", 8, "573,322"),
-    mkD("28-5", "Khuram Wa Sarbagh", "45,738", "سمنګان", "Aybak", 8, "573,322"),
-    mkD("28-6", "Ruyi Du Ab", "49,957", "سمنګان", "Aybak", 8, "573,322")
-  ] },
-  { id: "prov-29", name: "سرپل", enName: "Sar-e Pol", capital: "Sar-e Pol", districts2020Count: 7, districts2026Count: 11, pop2020: "621,002", pop2026: "690,633", districts: [
-    mkD("29-0", "Balkhab", "58,348", "سرپل", "Sar-e Pol", 11, "690,633"),
-    mkD("29-1", "Gosfandi", "63,318", "سرپل", "Sar-e Pol", 11, "690,633"),
-    mkD("29-2", "Kohistanat", "75,551", "سرپل", "Sar-e Pol", 11, "690,633"),
-    mkD("29-3", "Sangcharak", "117,128", "سرپل", "Sar-e Pol", 11, "690,633"),
-    mkD("29-4", "Sar-i-Pul", "163,404", "سرپل", "Sar-e Pol", 11, "690,633"),
-    mkD("29-5", "Sayad", "58,348", "سرپل", "Sar-e Pol", 11, "690,633"),
-    mkD("29-6", "Sozma Qala", "69,192", "سرپل", "Sar-e Pol", 11, "690,633")
-  ] },
-  { id: "prov-30", name: "تخار", enName: "Takhar", capital: "Taloqan", districts2020Count: 17, districts2026Count: 17, pop2020: "1,093,092", pop2026: "1,218,330", districts: [
-    mkD("30-0", "Bangi", "41,284", "تخار", "Taloqan", 17, "1,218,330"),
-    mkD("30-1", "Baharak (Takhar)", "38,401", "تخار", "Taloqan", 17, "1,218,330"),
-    mkD("30-2", "Chah Ab", "91,407", "تخار", "Taloqan", 17, "1,218,330"),
-    mkD("30-3", "Chal", "33,221", "تخار", "Taloqan", 17, "1,218,330"),
-    mkD("30-4", "Darqad", "31,203", "تخار", "Taloqan", 17, "1,218,330"),
-    mkD("30-5", "Dashti Qala", "38,401", "تخار", "Taloqan", 17, "1,218,330"),
-    mkD("30-6", "Farkhar", "51,694", "تخار", "Taloqan", 17, "1,218,330"),
-    mkD("30-7", "Hazar Sumuch", "20,456", "تخار", "Taloqan", 17, "1,218,330"),
-    mkD("30-8", "Ishkamish", "63,318", "تخار", "Taloqan", 17, "1,218,330"),
-    mkD("30-9", "Kalafgan", "41,284", "تخار", "Taloqan", 17, "1,218,330"),
-    mkD("30-10", "Khwaja Bahauddin", "26,645", "تخار", "Taloqan", 17, "1,218,330"),
-    mkD("30-11", "Khwaja Ghar", "75,551", "تخار", "Taloqan", 17, "1,218,330"),
-    mkD("30-12", "Namak Ab", "16,580", "تخار", "Taloqan", 17, "1,218,330"),
-    mkD("30-13", "Rostaq", "184,965", "تخار", "Taloqan", 17, "1,218,330"),
-    mkD("30-14", "Taloqan", "258,478", "تخار", "Taloqan", 17, "1,218,330"),
-    mkD("30-15", "Warsaj", "41,284", "تخار", "Taloqan", 17, "1,218,330"),
-    mkD("30-16", "Yangi Qala", "49,957", "تخار", "Taloqan", 17, "1,218,330")
-  ] },
-  { id: "prov-31", name: "اروزګان", enName: "Uruzgan", capital: "Tarinkot", districts2020Count: 5, districts2026Count: 7, pop2020: "373,965", pop2026: "484,138", districts: [
-    mkD("31-0", "Chora", "69,192", "اروزګان", "Tarinkot", 7, "484,138"),
-    mkD("31-1", "Deh Rawud", "75,551", "اروزګان", "Tarinkot", 7, "484,138"),
-    mkD("31-2", "Gizab (Uruzgan)", "58,348", "اروزګان", "Tarinkot", 7, "484,138"),
-    mkD("31-3", "Khas Uruzgan", "58,348", "اروزګان", "Tarinkot", 7, "484,138"),
-    mkD("31-4", "Shahidi Hassas", "63,318", "اروزګان", "Tarinkot", 7, "484,138"),
-    mkD("31-5", "Tarin Kowt", "108,872", "اروزګان", "Tarinkot", 7, "484,138")
-  ] },
-  { id: "prov-32", name: "میدان وردګ", enName: "Wardak", capital: "Maidan Shahr", districts2020Count: 9, districts2026Count: 9, pop2020: "660,258", pop2026: "732,105", districts: [
-    mkD("32-0", "Chaki Wardak", "99,586", "میدان وردګ", "Maidan Shahr", 9, "732,105"),
-    mkD("32-1", "Day Mirdad", "35,635", "میدان وردګ", "Maidan Shahr", 9, "732,105"),
-    mkD("32-2", "Hesa Awal Behsud", "28,895", "میدان وردګ", "Maidan Shahr", 9, "732,105"),
-    mkD("32-3", "Jaghatu (Wardak)", "51,694", "میدان وردګ", "Maidan Shahr", 9, "732,105"),
-    mkD("32-4", "Jalrez", "58,348", "میدان وردګ", "Maidan Shahr", 9, "732,105"),
-    mkD("32-5", "Markazi Behsud", "117,128", "میدان وردګ", "Maidan Shahr", 9, "732,105"),
-    mkD("32-6", "Maidan Shahr", "41,284", "میدان وردګ", "Maidan Shahr", 9, "732,105"),
-    mkD("32-7", "Nirkh", "63,318", "میدان وردګ", "Maidan Shahr", 9, "732,105"),
-    mkD("32-8", "Saydabad", "143,727", "میدان وردګ", "Maidan Shahr", 9, "732,105")
-  ] },
-  { id: "prov-33", name: "زابل", enName: "Zabul", capital: "Qalat", districts2020Count: 11, districts2026Count: 12, pop2020: "384,349", pop2026: "426,656", districts: [
-    mkD("33-0", "Arghandab (Zabul)", "36,934", "زابل", "Qalat", 12, "426,656"),
-    mkD("33-1", "Atghar", "14,059", "زابل", "Qalat", 12, "426,656"),
-    mkD("33-2", "Daychopan", "38,401", "زابل", "Qalat", 12, "426,656"),
-    mkD("33-3", "Kakar / Mizane", "18,733", "زابل", "Qalat", 12, "426,656"),
-    mkD("33-4", "Mizan", "16,580", "زابل", "Qalat", 12, "426,656"),
-    mkD("33-5", "Naw Bahar", "20,456", "زابل", "Qalat", 12, "426,656"),
-    mkD("33-6", "Qalat", "45,738", "زابل", "Qalat", 12, "426,656"),
-    mkD("33-7", "Shahjoy", "79,889", "زابل", "Qalat", 12, "426,656"),
-    mkD("33-8", "Shamulzayi", "36,515", "زابل", "Qalat", 12, "426,656"),
-    mkD("33-9", "Shinkay", "31,911", "زابل", "Qalat", 12, "426,656"),
-    mkD("33-10", "Tarnak wa Jaldak", "22,214", "زابل", "Qalat", 12, "426,656")
-  ] }
-];
+const HISTORICAL_DATES = RAW_DATES.map(function(item) {
+  return {
+    id: item[0],
+    dateLabel: item[1],
+    title: item[2],
+    tag: item[3],
+    grad: item[4],
+    summary: item[5],
+    details: item[6]
+  };
+});
 
 const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"];
 const OPENAI_MODEL = "gpt-4o-mini";
@@ -746,6 +257,20 @@ async function ensureTables(db) {
       await db.prepare("ALTER TABLE dm_messages ADD COLUMN image_data TEXT").run();
     }
   } catch (e) {}
+
+  try {
+    const pCols = await db.prepare("PRAGMA table_info(posts)").all();
+    const pNames = (pCols.results || []).map(c => c.name);
+    if (!pNames.includes("approval_status")) {
+      await db.prepare("ALTER TABLE posts ADD COLUMN approval_status TEXT DEFAULT 'approved'").run();
+    }
+    if (!pNames.includes("author_name")) {
+      await db.prepare("ALTER TABLE posts ADD COLUMN author_name TEXT").run();
+    }
+    if (!pNames.includes("author_phone")) {
+      await db.prepare("ALTER TABLE posts ADD COLUMN author_phone TEXT").run();
+    }
+  } catch (e) {}
 }
 
 async function getAuthUser(request, db) {
@@ -823,12 +348,11 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 #inp input{margin:0;background:#1e293b;color:#fff;border:1px solid #334155;border-radius:24px}
 #send{background:var(--a);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:20px;flex-shrink:0}
 
-/* Admin Divisions, Dates & Districts UI */
 .dates-banner{margin:12px;padding:18px;border-radius:16px;color:#fff;background:linear-gradient(135deg,#7c3aed 0%,#db2777 55%,#f97316 100%);box-shadow:0 6px 18px #7c3aed44;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .dates-banner-title{font-size:18px;font-weight:bold}
 .dates-banner-sub{font-size:13px;opacity:0.95;margin-top:4px}
 .dates-full-wrap{min-height:100%;padding:14px;background:linear-gradient(160deg,#1e1b4b 0%,#311042 45%,#0f172a 100%);color:#fff}
-.live-clock-bar{background:#ffffff1c;border:1px solid #ffffff33;border-radius:14px;padding:12px 14px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;backdrop-filter:blur(6px)}
+.live-clock-bar{background:#ffffff1c;border:1px solid #ffffff33;border-radius:14px;padding:12px 14px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .hist-card{border-radius:16px;padding:18px;margin-bottom:14px;color:#fff;box-shadow:0 8px 20px #0004;border:1px solid #ffffff2b}
 .hist-date-pill{display:inline-block;background:#00000038;color:#fff;padding:5px 12px;border-radius:999px;font-size:13px;font-weight:bold}
 .hist-tag-pill{display:inline-block;background:#ffffff29;color:#fff;padding:4px 10px;border-radius:999px;font-size:12px;margin-right:6px}
@@ -843,7 +367,6 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 .dist-area-badge{display:inline-block;background:var(--al);color:var(--a);padding:5px 12px;border-radius:20px;font-size:13px;font-weight:bold;margin:8px 0 12px}
 .dist-body-text{font-size:16px;line-height:1.9;color:#1f2937;white-space:pre-wrap}
 
-/* Engagement: Views, Likes & Comments */
 .eng-stats{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;margin-top:8px;border-top:1px solid #f1f5f9;font-size:13px;color:#4b5563;flex-wrap:wrap}
 .eng-actions{display:flex;gap:8px;padding-bottom:8px;border-bottom:1px solid #f1f5f9}
 .eng-btn{flex:1;background:#f3f4f6;color:#111827;border:1px solid #e5e7eb;border-radius:8px;padding:8px 10px;font-size:14px;font-weight:bold;cursor:pointer}
@@ -855,7 +378,6 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 .cmt-form input{margin:0;padding:8px 10px;font-size:14px;flex:1}
 .cmt-form button{width:auto;padding:8px 14px;font-size:13px;border-radius:8px}
 
-/* Auth Gate & DM Styles */
 #authGate{position:fixed;inset:0;background:#0f172a;color:#f8fafc;z-index:90;display:flex;align-items:center;justify-content:center;padding:16px}
 .gate-box{width:100%;max-width:420px;background:#1e293b;border:1px solid #334155;border-radius:16px;padding:24px 18px;text-align:center}
 .gate-box h2{margin:0 0 8px;color:#38bdf8;font-size:20px}
@@ -886,7 +408,6 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 </head>
 <body>
 
-<!-- Mandatory Phone + Gmail Login & Profile Gate (No OTP) -->
 <div id="authGate">
   <div id="stepPhone" class="gate-box">
     <h2>د افغانستان بیارغونه</h2>
@@ -922,6 +443,7 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
   <button class="it" data-s="ai">🤖 Turab Erfan AI</button>
   <button class="it" data-s="msg">💬 مسینجر (نوم او نمبر)</button>
   <button class="it" data-s="adm">🏛️ د افغانستان اداري تشکیلات</button>
+  <button class="it" onclick="toggleUserPostBox()">✍️ پوسټ لېږل (د تایید لپاره)</button>
   <button class="it" onclick="openNameEditor()">✏️ نوم او جیمیل تنظیم</button>
   <a href="https://wa.me/93777179674?text=%D8%B3%D9%84%D8%A7%D9%85" target="_blank">📞 د سپورټ ټیم سره رابطه</a>
   <button class="it" id="col1">🎨 رنګ</button>
@@ -930,6 +452,24 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 
 <main id="home">
   <div class="wrap"><input id="q" placeholder="لټون..."></div>
+  <div id="userPostBox" class="card" style="display:none;border-right:4px solid var(--a);">
+    <h3 style="margin-bottom:6px;">نوی پوسټ د تایید لپاره ولېږئ</h3>
+    <div style="font-size:12px;color:#6b7280;margin-bottom:8px;">د عمومي کاروونکو پوسټونه تر هغو نه خپرېږي چې ادمین یې تایید کړي.</div>
+    <input id="upTitle" placeholder="سرلیک...">
+    <select id="upCat">
+      <option value="بیارغونه">🏗️ بیارغونه</option>
+      <option value="سیاسي پرمختګونه">🏛️ سیاسي پرمختګونه</option>
+      <option value="عمومي">📌 عمومي</option>
+    </select>
+    <textarea id="upBody" style="height:100px;" placeholder="د پوسټ متن..."></textarea>
+    <input type="file" id="upFile" accept="image/*" onchange="onUpImgPicked(event)">
+    <div id="upImgNote" style="font-size:12px;color:#0f766e;margin-bottom:6px;"></div>
+    <div style="display:flex;gap:8px;">
+      <button type="button" id="btnUpSend" class="btn-p" onclick="submitUserPost()">د تایید لپاره ولېږئ</button>
+      <button type="button" class="btn-s" onclick="toggleUserPostBox()">بندول</button>
+    </div>
+    <div id="upStatus" style="font-size:13px;margin-top:8px;"></div>
+  </div>
   <div id="offline" style="display:none;background:#fef3c7;color:#92400e;padding:8px;text-align:center;font-size:14px">آفلاین یاست؛ ساتل شوي پوسټونه ښکاري</div>
   <div id="list"></div>
 </main>
@@ -1041,8 +581,8 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0
 
 <script>
 var all=[];
-var DIVISIONS = ${JSON.stringify(ADMIN_DIVISIONS)};
-var HIST_DATES = ${JSON.stringify(HISTORICAL_DATES)};
+var DIVISIONS = ADMIN_DIVISIONS;
+var HIST_DATES = HISTORICAL_DATES;
 if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){});}
 function $(i){return document.getElementById(i);}
 var dr=$('dr'),adr=$('adr'),ov=$('ov');
@@ -1053,7 +593,6 @@ $('mb3').onclick=function(){openM(adr);};
 ov.onclick=closeM;
 $('home2').onclick=$('home3').onclick=$('home4').onclick=$('home5').onclick=function(){go('home');};
 
-/* Prevent Chrome Touch-to-Search popup while keeping normal text selection */
 document.addEventListener('contextmenu', function(e){
   var t = e.target;
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
@@ -1071,7 +610,6 @@ document.addEventListener('touchend', function(){
   }, 50);
 }, { passive: true });
 
-/* colors */
 var COLS=[['#0f766e','#ccfbf1'],['#2563eb','#dbeafe'],['#7c3aed','#ede9fe'],['#db2777','#fce7f3'],['#ea580c','#ffedd5'],['#16a34a','#dcfce7'],['#dc2626','#fee2e2']];
 var ci=0;try{ci=parseInt(localStorage.getItem('ci')||'0',10)||0;}catch(e){}
 function applyCol(){
@@ -1084,14 +622,12 @@ function nextCol(){ci=(ci+1)%7;try{localStorage.setItem('ci',ci);}catch(e){}appl
 $('col1').onclick=$('col2').onclick=nextCol;
 applyCol();
 
-/* Viewer Key for Likes */
 var viewerKey = localStorage.getItem('viewer_key') || '';
 if (!viewerKey) {
   viewerKey = 'vk-' + Math.random().toString(36).slice(2) + '-' + Date.now().toString(36);
   try { localStorage.setItem('viewer_key', viewerKey); } catch (e) {}
 }
 
-/* Mandatory Phone + Gmail Auth + Profile Gate (No OTP) */
 var authToken = localStorage.getItem('auth_token') || '';
 var me = null;
 var dmPeer = null;
@@ -1241,7 +777,6 @@ function logoutAuth() {
   $('authGate').style.display = 'flex';
 }
 
-/* navigation (keeps active section on pull-to-refresh) */
 function go(s, keepScroll){
   if (['home', 'pol', 'msg', 'ai', 'adm'].indexOf(s) < 0) s = 'home';
   currentSec = s;
@@ -1269,53 +804,12 @@ Array.prototype.forEach.call(document.querySelectorAll('button[data-s]'),functio
   b.onclick=function(){go(b.getAttribute('data-s'), false);};
 });
 
-/* Administrative Divisions: Dates + 34 Provinces (2026-27) -> Districts -> Full District Details */
-function getPashtoWeekday(dateObj){
-  var days = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'];
-  return days[dateObj.getDay()];
-}
-
-function getSolarHijri(dateObj){
-  try {
-    var parts = new Intl.DateTimeFormat('en-u-ca-persian', { year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(dateObj);
-    var y = 0, m = 0, d = 0;
-    parts.forEach(function(p){
-      if (p.type === 'year') y = parseInt(p.value, 10);
-      if (p.type === 'month') m = parseInt(p.value, 10);
-      if (p.type === 'day') d = parseInt(p.value, 10);
-    });
-    var shMonths = ['حمل', 'ثور', 'جوزا', 'سرطان', 'اسد', 'سنبله', 'میزان', 'عقرب', 'قوس', 'جدي', 'دلو', 'حوت'];
-    return { year: y, month: m, day: d, monthName: shMonths[m - 1] || '', formatted: d + ' ' + (shMonths[m - 1] || m) + ' ' + y };
-  } catch (e) {
-    return { formatted: '' };
-  }
-}
-
-function getLunarHijri(dateObj){
-  try {
-    var parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(dateObj);
-    var y = 0, m = 0, d = 0;
-    parts.forEach(function(p){
-      if (p.type === 'year') y = parseInt(p.value, 10);
-      if (p.type === 'month') m = parseInt(p.value, 10);
-      if (p.type === 'day') d = parseInt(p.value, 10);
-    });
-    var qMonths = ['محرم', 'صفر', 'ربیع الاول', 'ربیع الثاني', 'جمادي الاول', 'جمادي الثاني', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذوالقعده', 'ذوالحجه'];
-    return { year: y, month: m, day: d, monthName: qMonths[m - 1] || '', formatted: d + ' ' + (qMonths[m - 1] || m) + ' ' + y + ' هـ.ق' };
-  } catch (e) {
-    return { formatted: '' };
-  }
-}
-
 function formatLiveClock(){
   var now = new Date();
   var pad = function(n){ return n < 10 ? '0' + n : '' + n; };
-  var gregorianStr = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+  var dateStr = now.toISOString().slice(0, 10);
   var timeStr = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
-  var weekday = getPashtoWeekday(now);
-  var sh = getSolarHijri(now);
-  var qm = getLunarHijri(now);
-  return 'ورځ: ' + weekday + ' | هـ.ش: ' + sh.formatted + ' | میلادي: ' + gregorianStr + ' | هـ.ق: ' + qm.formatted + ' | وخت: ' + timeStr;
+  return 'نن: ' + dateStr + ' | اوسنی وخت: ' + timeStr;
 }
 
 function updateLiveClockDom(){
@@ -1384,7 +878,7 @@ function openDatesSection(){
     '<div class="live-clock-bar">' +
       '<div>' +
         '<div style="font-weight:bold;font-size:15px;">🌈 د تاریخونو رنګینه او ژوندۍ پاڼه</div>' +
-        '<div id="live-clock-text" style="font-size:12px;opacity:0.92;margin-top:3px;line-height:1.6;">' + escHtml(formatLiveClock()) + '</div>' +
+        '<div id="live-clock-text" style="font-size:12px;opacity:0.9;margin-top:3px;" dir="ltr">' + escHtml(formatLiveClock()) + '</div>' +
       '</div>' +
       '<button type="button" class="btn-s" onclick="renderAdminDivisions()">ولایتونه</button>' +
     '</div>' +
@@ -1460,7 +954,6 @@ function admGoBack(){
   renderAdminDivisions();
 }
 
-/* Direct Messenger & Admin Stats */
 function switchDmTab(t) {
   if (dmTimer) { clearInterval(dmTimer); dmTimer = null; }
   dmPeer = null;
@@ -1672,7 +1165,6 @@ function escAttr(s) {
   return escHtml(s).replace(/'/g, '&#39;');
 }
 
-/* AI */
 var MODES={
  chat:{t:'چټ',ph:'خپله پوښتنه ولیکئ...',sub:'له Turab Erfan سره خبرې وکړئ.',ex:['سلامونه، څنګه یې؟','د ژوند د بریا لپاره درې مهمې لارې کومې دي؟','د افغانستان په اړه لنډ معلومات راکړه']},
  translate:{t:'ژباره',ph:'هغه متن ولیکئ چې ژباړل یې غواړئ...',sub:'متن، عکس یا غږ وژباړئ.',ex:['Hello, how are you today?','زه جهاد ته څم','زه خرووار ولسوالۍ ته څم']},
@@ -1745,7 +1237,6 @@ $('send').onclick=send;
 $('txt').addEventListener('keydown',function(e){if(e.key==='Enter')send();});
 setMode('chat');
 
-/* Posts, Views, Likes & Comments */
 function isPol(p){
   var c=(p.category||'').trim();
   return c.indexOf('سیاس')>-1 || c.indexOf('سياس')>-1 || c.toLowerCase().indexOf('pol')>-1;
@@ -1971,6 +1462,83 @@ function loadPosts(){
     else if(currentSec==='home'){$('list').innerHTML='<div class="card">انټرنیټ نشته. لومړی یو ځل د انټرنیټ سره اپ خلاص کړئ.</div>';}
   });
 }
+var upImgData = '';
+function toggleUserPostBox(){
+  closeM();
+  go('home', false);
+  var b = $('userPostBox');
+  if (!b) return;
+  b.style.display = (b.style.display === 'none' || !b.style.display) ? 'block' : 'none';
+}
+function onUpImgPicked(e){
+  var f = e.target.files && e.target.files[0];
+  if (!f) { upImgData = ''; $('upImgNote').textContent = ''; return; }
+  var rd = new FileReader();
+  rd.onload = function(){
+    var im = new Image();
+    im.onload = function(){
+      var max = 900, w = im.width, h = im.height;
+      if (w > h) { if (w > max) { h = Math.round(h * max / w); w = max; } }
+      else { if (h > max) { w = Math.round(w * max / h); h = max; } }
+      var c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(im, 0, 0, w, h);
+      upImgData = c.toDataURL('image/jpeg', 0.72);
+      $('upImgNote').textContent = 'عکس چمتو شو (' + Math.round(upImgData.length / 1024) + ' KB)';
+    };
+    im.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+}
+async function submitUserPost(){
+  if (!authToken || !me) {
+    $('upStatus').style.color = '#dc2626';
+    $('upStatus').textContent = 'لومړی حساب ته ننوځئ.';
+    return;
+  }
+  var ti = ($('upTitle').value || '').trim();
+  var bd = ($('upBody').value || '').trim();
+  var ct = ($('upCat').value || 'بیارغونه').trim();
+  if (!ti || !bd) {
+    $('upStatus').style.color = '#dc2626';
+    $('upStatus').textContent = 'مهرباني وکړئ سرلیک او متن ولیکئ.';
+    return;
+  }
+  $('btnUpSend').disabled = true;
+  $('upStatus').style.color = '#374151';
+  $('upStatus').textContent = 'د لېږلو په حال کې...';
+  try {
+    var r = await fetch('/api/add', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({
+        user_submit: true,
+        title: ti,
+        category: ct,
+        body: bd,
+        image: upImgData
+      })
+    });
+    var j = await r.json();
+    $('btnUpSend').disabled = false;
+    if (!r.ok || !j.ok) {
+      $('upStatus').style.color = '#dc2626';
+      $('upStatus').textContent = j.error || 'پوسټ ونه لېږل شو.';
+      return;
+    }
+    $('upTitle').value = '';
+    $('upBody').value = '';
+    if ($('upFile')) $('upFile').value = '';
+    upImgData = '';
+    $('upImgNote').textContent = '';
+    $('upStatus').style.color = '#16a34a';
+    $('upStatus').textContent = j.message || 'ستاسو پوسټ د ادمین د تایید لپاره واستول شو.';
+  } catch (e) {
+    $('btnUpSend').disabled = false;
+    $('upStatus').style.color = '#dc2626';
+    $('upStatus').textContent = 'د شبکې خطا.';
+  }
+}
 loadPosts();
 window.addEventListener('online',loadPosts);
 $('q').addEventListener('input',function(){show(all);});
@@ -2052,20 +1620,57 @@ document.getElementById('file').onchange=function(e){
   rd.readAsDataURL(f);
 };
 function load(){
-  fetch('/api/posts').then(function(r){return r.json()}).then(function(items){
+  var k = encodeURIComponent(document.getElementById('key').value || '');
+  fetch('/api/posts?all=1&key=' + k).then(function(r){return r.json()}).then(function(items){
     var list=document.getElementById('list');
     list.innerHTML='';
     items.forEach(function(p){
       var d=document.createElement('div');d.className='card';
+      var isPending = p.approval_status === 'pending';
       if(p.category){
         var cb=document.createElement('span');cb.className='cat-badge';cb.textContent=p.category;
-        d.appendChild(cb);d.appendChild(document.createElement('br'));
+        d.appendChild(cb);
       }
+      var st=document.createElement('span');
+      st.className='cat-badge';
+      st.style.marginRight='6px';
+      st.style.background=isPending?'#fef3c7':'#dcfce7';
+      st.style.color=isPending?'#92400e':'#166534';
+      st.textContent=isPending?'⏳ د تایید په تمه':'✅ تایید شوی';
+      d.appendChild(st);
+      d.appendChild(document.createElement('br'));
+
       var h=document.createElement('b');h.textContent=p.title;
       d.appendChild(h);
+      if(p.author_name || p.author_phone){
+        var au=document.createElement('div');
+        au.style.fontSize='12px';au.style.color='#6b7280';au.style.marginTop='4px';
+        au.textContent='لېږونکی: '+(p.author_name||'')+(p.author_phone?' ('+p.author_phone+')':'');
+        d.appendChild(au);
+      }
+      if(p.body){
+        var bd=document.createElement('p');
+        bd.style.fontSize='14px';bd.style.color='#374151';bd.style.whiteSpace='pre-wrap';bd.style.margin='6px 0';
+        bd.textContent=p.body;
+        d.appendChild(bd);
+      }
       if(p.image_id){
         var im=document.createElement('img');im.className='thumb';im.src='/img/'+p.image_id;
         d.appendChild(im);
+      }
+      if(isPending){
+        var appBtn=document.createElement('button');
+        appBtn.style.background='#16a34a';appBtn.style.padding='6px 12px';appBtn.style.fontSize='14px';appBtn.style.marginLeft='8px';
+        appBtn.textContent='تایید او خپرول';
+        appBtn.onclick=function(){
+          fetch('/api/approve',{method:'POST',headers:{'content-type':'application/json'},
+            body:JSON.stringify({key:document.getElementById('key').value,id:p.id})})
+          .then(function(r){return r.json()}).then(function(j){
+            document.getElementById('msg').textContent=j.ok?'پوسټ تایید او خپور شو ✅':('تېروتنه: '+(j.error||''));
+            load();
+          });
+        };
+        d.appendChild(appBtn);
       }
       var b=document.createElement('button');b.className='del';b.textContent='ړنګول';
       b.onclick=function(){
@@ -2077,12 +1682,12 @@ function load(){
           load();
         });
       };
-      d.appendChild(document.createElement('br'));
       d.appendChild(b);
       list.appendChild(d);
     });
   });
 }
+document.getElementById('key').addEventListener('change', load);
 document.getElementById('pub').onclick=function(){
   document.getElementById('msg').textContent='د خپرېدو په حال کې...';
   fetch('/api/add',{method:'POST',headers:{'content-type':'application/json'},
@@ -2143,7 +1748,6 @@ export default {
       if (assetRes.status !== 404) return assetRes;
     }
 
-    /* 1. Mandatory Phone + Email Login (No OTP, No Domain required) */
     if (path === "/api/auth/phone-login" && request.method === "POST") {
       if (!env.DB) return jsonRes({ ok: false, error: "DB نه دی وصل" }, 500);
       let b;
@@ -2189,7 +1793,6 @@ export default {
       });
     }
 
-    /* 2. Session & Profile */
     if (path === "/api/me" && request.method === "GET") {
       const u = await getAuthUser(request, env.DB);
       if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
@@ -2225,7 +1828,6 @@ export default {
       });
     }
 
-    /* 3. Search Users, Direct Messages & Admin Stats */
     if (path === "/api/dm/users" && request.method === "GET") {
       const u = await getAuthUser(request, env.DB);
       if (!u) return jsonRes({ ok: false, error: "Unauthorized" }, 401);
@@ -2333,7 +1935,6 @@ export default {
       });
     }
 
-    /* 4. Posts, Views, Likes & Comments */
     if (path.startsWith("/img/")) {
       const id = parseInt(path.slice(5), 10);
       if (!id) return new Response("Not found", { status: 404 });
@@ -2349,15 +1950,24 @@ export default {
 
     if (path === "/api/posts") {
       const vk = String(url.searchParams.get("vk") || "").trim();
+      const wantAll = url.searchParams.get("all") === "1";
+      const reqKey = String(url.searchParams.get("key") || "");
+      const isValidAdminKey = Boolean(wantAll && env.ADMIN_KEY && reqKey === env.ADMIN_KEY);
+      const whereClause = isValidAdminKey
+        ? ""
+        : "WHERE COALESCE(p.approval_status, 'approved') = 'approved'";
       const { results } = await env.DB.prepare(`
         SELECT
           p.id, p.title, p.body, p.category, p.image_id, p.created_at,
+          COALESCE(p.approval_status, 'approved') AS approval_status,
+          p.author_name, p.author_phone,
           COALESCE(v.views_count, 0) AS views_count,
           (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id) AS likes_count,
           (SELECT COUNT(*) FROM post_comments c WHERE c.post_id = p.id) AS comments_count,
           (SELECT CASE WHEN COUNT(*) > 0 THEN 1 ELSE 0 END FROM post_likes l2 WHERE l2.post_id = p.id AND l2.viewer_key = ?) AS liked_by_me
         FROM posts p
         LEFT JOIN post_views v ON v.post_id = p.id
+        ${whereClause}
         ORDER BY p.id DESC LIMIT 100
       `).bind(vk).all();
       return Response.json(results);
@@ -2425,25 +2035,60 @@ export default {
     }
 
     if (path === "/api/add" && request.method === "POST") {
-      const b = await request.json();
-      if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) {
-        return Response.json({ ok: false, error: "پټنوم غلط دی" }, { status: 401 });
+      let b;
+      try { b = await request.json(); } catch (e) {
+        return Response.json({ ok: false, error: "تېروتنه" }, { status: 400 });
       }
-      const title = (b.title || "").trim();
-      const body = (b.body || "").trim();
+      const hasAdminKey = Boolean(env.ADMIN_KEY && b.key === env.ADMIN_KEY);
+      const isUserSubmit = Boolean(b.user_submit);
+      let authUser = null;
+      if (!hasAdminKey) {
+        if (!isUserSubmit) {
+          return Response.json({ ok: false, error: "پټنوم غلط دی" }, { status: 401 });
+        }
+        authUser = await getAuthUser(request, env.DB);
+        if (!authUser) {
+          return Response.json({ ok: false, error: "لومړی حساب ته ننوځئ" }, { status: 401 });
+        }
+      }
+      const title = String(b.title || "").trim().slice(0, 200);
+      const body = String(b.body || "").trim().slice(0, 8000);
       if (!title || !body) return Response.json({ ok: false, error: "سرلیک او متن ولیکئ" }, { status: 400 });
       let imageId = null;
       if (b.image) {
         const prefix = "data:image/jpeg;base64,";
-        if (typeof b.image !== "string" || !b.image.startsWith(prefix) || b.image.length > 1200000) {
+        const maxLen = hasAdminKey ? 1200000 : 750000;
+        if (typeof b.image !== "string" || !b.image.startsWith(prefix) || b.image.length > maxLen) {
           return Response.json({ ok: false, error: "عکس ډېر لوی دی" }, { status: 400 });
         }
         const r = await env.DB.prepare("INSERT INTO images (data) VALUES (?)")
           .bind(b.image.slice(prefix.length)).run();
         imageId = r.meta.last_row_id;
       }
-      await env.DB.prepare("INSERT INTO posts (title, body, category, image_id) VALUES (?, ?, ?, ?)")
-        .bind(title, body, (b.category || "").trim(), imageId).run();
+      const approvalStatus = hasAdminKey ? "approved" : "pending";
+      const authorName = authUser ? String(authUser.display_name || "کاروونکی") : "ادمین";
+      const authorPhone = authUser ? String(authUser.phone || "") : "";
+      await env.DB.prepare(
+        "INSERT INTO posts (title, body, category, image_id, approval_status, author_name, author_phone) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      ).bind(title, body, (b.category || "بیارغونه").trim().slice(0, 60), imageId, approvalStatus, authorName, authorPhone).run();
+      return Response.json({
+        ok: true,
+        pending: !hasAdminKey,
+        message: hasAdminKey ? "خپور شو ✅" : "ستاسو پوسټ د ادمین د تایید لپاره واستول شو."
+      });
+    }
+
+    if (path === "/api/approve" && request.method === "POST") {
+      let b;
+      try { b = await request.json(); } catch (e) {
+        return Response.json({ ok: false, error: "تېروتنه" }, { status: 400 });
+      }
+      if (!env.ADMIN_KEY || b.key !== env.ADMIN_KEY) {
+        return Response.json({ ok: false, error: "پټنوم غلط دی" }, { status: 401 });
+      }
+      const postId = Number(b.id || 0);
+      if (!postId) return Response.json({ ok: false, error: "Invalid post id" }, 400);
+      await env.DB.prepare("UPDATE posts SET approval_status = 'approved' WHERE id = ?").bind(postId).run();
       return Response.json({ ok: true });
     }
 
@@ -2461,6 +2106,71 @@ export default {
     }
 
     if (path === "/api/ai" && request.method === "POST") return handleAI(request, env);
+
+    if (path === "/sw.js") {
+      const swCode = `const CACHE_NAME = 'afghan-rehab-v1';
+const STATIC_URLS = ['/', '/manifest.webmanifest', '/1796061114585.jpg'];
+self.addEventListener('install', function(event) {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(function(cache) {
+      return cache.addAll(STATIC_URLS).catch(function() {});
+    })
+  );
+  self.skipWaiting();
+});
+self.addEventListener('activate', function(event) {
+  event.waitUntil(
+    caches.keys().then(function(keys) {
+      return Promise.all(
+        keys.filter(function(k) { return k !== CACHE_NAME && k !== 'img-v1'; })
+            .map(function(k) { return caches.delete(k); })
+      );
+    })
+  );
+  self.clients.claim();
+});
+self.addEventListener('fetch', function(event) {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const u = new URL(req.url);
+  if (u.origin !== self.location.origin) return;
+  if (u.pathname.startsWith('/img/')) {
+    event.respondWith(
+      caches.open('img-v1').then(function(cache) {
+        return cache.match(req).then(function(hit) {
+          if (hit) return hit;
+          return fetch(req).then(function(res) {
+            if (res && res.ok) cache.put(req, res.clone());
+            return res;
+          }).catch(function() { return hit; });
+        });
+      })
+    );
+    return;
+  }
+  event.respondWith(
+    fetch(req).then(function(res) {
+      if (res && res.ok && (u.pathname === '/' || u.pathname === '/api/posts')) {
+        const clone = res.clone();
+        caches.open(CACHE_NAME).then(function(cache) { cache.put(req, clone); });
+      }
+      return res;
+    }).catch(function() {
+      return caches.match(req).then(function(cached) {
+        if (cached) return cached;
+        if (u.pathname === '/') return caches.match('/');
+        return new Response('Offline', { status: 503, statusText: 'Offline' });
+      });
+    })
+  );
+});`;
+      return new Response(swCode, {
+        headers: {
+          "content-type": "application/javascript; charset=utf-8",
+          "cache-control": "no-cache"
+        }
+      });
+    }
 
     if (path === "/admin") return html(ADMIN);
     return html(PAGE);
